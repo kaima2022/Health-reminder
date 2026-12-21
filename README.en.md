@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><strong>Download</strong></a> ·
-  <a href="#demo">20s demo</a> ·
+  <a href="#demo">30s demo</a> ·
   <a href="./docs/guide-en.md">User guide</a> ·
   <a href="./README.md">简体中文</a>
 </p>
@@ -27,6 +27,20 @@
       <source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/hero-en-dark.webp">
       <img src="./docs/screenshots/hero-en-light.webp" width="100%" alt="Interval reminders and a daily work task in one list, alongside the full-screen reminder to write a recap.">
     </picture>
+  </a>
+</p>
+
+## Why Do You Need It?
+
+- **Plan work and breaks together.** Write a recap at 17:30 every day and stand up every 45 minutes. Custom tasks and built-in reminders each follow their own schedule.
+- **Check the next timer without switching windows.** The floating timer can tuck away at the screen edge and reappear when you hover there.
+- **Take breaks even when you’re focused.** An advance warning gives you time to wrap up before the reminder fills every screen.
+
+## Demo
+
+<p align="center">
+  <a href="./docs/media/demo-en.mp4?raw=true">
+    <img src="./docs/media/demo-en.webp" width="800" alt="Schedule a daily recap alongside an interval timer. Change the floating timer’s color, width and text size, hide it at the screen edge, hover to reveal it, and see the full-screen reminder.">
   </a>
 </p>
 
@@ -53,21 +67,6 @@ scoop install health-reminder
 To update, run `scoop update health-reminder`.
 
 </details>
-
-## Demo
-
-**Write a recap at 17:30 every day and stand up every 45 minutes.** Schedule daily tasks and repeating intervals in the same list. When a reminder is due, it fills all your screens.
-
-<p align="center">
-  <a href="./docs/media/demo-en.mp4?raw=true">
-    <img src="./docs/media/demo-en.webp" width="800" alt="Add a daily recap at 17:30 alongside a 45-minute stand-up timer, then see the recap reminder fill the screen">
-  </a>
-</p>
-
-<p align="center">
-  <a href="./docs/media/demo-en.mp4?raw=true">Download the demo (MP4, 20 seconds)</a> ·
-  <a href="./docs/guide-en.md">Set up your first tasks</a>
-</p>
 
 ## Docs and support
 
@@ -273,4 +272,13 @@ Use `npm run tauri build -- --no-bundle` to build the executable locally. Run `n
 
 </details>
 
-[MIT license](./LICENSE) · [Star History](https://www.star-history.com/?repos=kaima2022%2FHealth-reminder&type=date&legend=top-left)
+[MIT license](./LICENSE)
+
+## Star History
+
+<a href="https://www.star-history.com/?repos=kaima2022%2FHealth-reminder&type=date&legend=top-left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=kaima2022/Health-reminder&type=date&theme=dark&legend=top-left">
+    <img src="https://api.star-history.com/chart?repos=kaima2022/Health-reminder&type=date&legend=top-left" alt="Health Reminder’s GitHub stars over time">
+  </picture>
+</a>

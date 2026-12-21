@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><strong>下载最新版</strong></a> ·
-  <a href="#演示">20 秒演示</a> ·
+  <a href="#演示">30 秒演示</a> ·
   <a href="./docs/guide-zh.md">使用指南</a> ·
   <a href="./README.en.md">English</a>
 </p>
@@ -27,6 +27,20 @@
       <source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/hero-zh-dark.webp">
       <img src="./docs/screenshots/hero-zh-light.webp" width="100%" alt="任务列表中同时安排了间隔休息和每日工作小结，右侧是工作小结到点时的全屏提醒">
     </picture>
+  </a>
+</p>
+
+## 为什么你需要它？
+
+- **工作和休息可以一起安排。** 每天 17:30 写工作小结，每隔 45 分钟起身活动。自定义任务和内置提醒各自计时。
+- **看倒计时不用切换窗口。** 悬浮窗显示下一项任务，能贴边收起，鼠标靠近就展开。
+- **专注时也能按时休息。** 提前预告给你留出收尾时间，到点后所有显示器同步显示全屏提醒。
+
+## 演示
+
+<p align="center">
+  <a href="./docs/media/demo-zh.mp4?raw=true">
+    <img src="./docs/media/demo-zh.webp" width="800" alt="添加每天 17:30 的工作小结，与间隔提醒并行。调整悬浮窗配色、宽度和字号，拖到屏幕边缘收起，鼠标靠近时展开，最后显示全屏提醒。">
   </a>
 </p>
 
@@ -53,21 +67,6 @@ scoop install health-reminder
 后续更新运行 `scoop update health-reminder`。
 
 </details>
-
-## 演示
-
-**每天 17:30 写工作小结，每隔 45 分钟起身活动。** 你可以在同一张任务列表里安排每日定点和固定间隔两种提醒。任务到点时，所有显示器都会显示全屏提醒。
-
-<p align="center">
-  <a href="./docs/media/demo-zh.mp4?raw=true">
-    <img src="./docs/media/demo-zh.webp" width="800" alt="添加「写工作小结」任务并设为每天 17:30 提醒，查看并行的 45 分钟久坐提醒和工作小结的全屏提醒">
-  </a>
-</p>
-
-<p align="center">
-  <a href="./docs/media/demo-zh.mp4?raw=true">下载演示视频（MP4，20 秒）</a> ·
-  <a href="./docs/guide-zh.md">设置第一组任务</a>
-</p>
 
 ## 文档与支持
 
@@ -273,4 +272,13 @@ npm run tauri dev
 
 </details>
 
-[MIT 许可证](./LICENSE) · [Star History](https://www.star-history.com/?repos=kaima2022%2FHealth-reminder&type=date&legend=top-left)
+[MIT 许可证](./LICENSE)
+
+## Star History
+
+<a href="https://www.star-history.com/?repos=kaima2022%2FHealth-reminder&type=date&legend=top-left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=kaima2022/Health-reminder&type=date&theme=dark&legend=top-left">
+    <img src="https://api.star-history.com/chart?repos=kaima2022/Health-reminder&type=date&legend=top-left" alt="Health Reminder 的 GitHub Star 数量随时间的变化">
+  </picture>
+</a>
