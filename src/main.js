@@ -845,7 +845,7 @@ function scheduleFloatingHiddenPin() {
 async function setFloatingWindowEdgePosition(edge, hidden, dockBounds = null) {
   const metrics = await getFloatingWindowMetrics();
   if (!metrics || !edge) return;
-  const { window, position, size, scale, monitor, monitors } = metrics;
+  const { position, size, scale, monitor, monitors } = metrics;
   const bounds = normalizeFloatingBounds(dockBounds) || getFloatingMonitorBounds(monitor);
   if (!bounds) return;
   const external = isFloatingEdgeExternal(edge, bounds, monitors, monitor);
@@ -860,8 +860,8 @@ async function setFloatingWindowEdgePosition(edge, hidden, dockBounds = null) {
     ({ x, y, width, height } = hiddenRect);
 
     floatingGeometrySyncing = true;
-    await window.setSize(new PhysicalSize(Math.round(width), Math.round(height))).catch(console.error);
-    await window.setPosition(new PhysicalPosition(Math.round(x), Math.round(y))).catch(console.error);
+    await metrics.window.setSize(new PhysicalSize(Math.round(width), Math.round(height))).catch(console.error);
+    await metrics.window.setPosition(new PhysicalPosition(Math.round(x), Math.round(y))).catch(console.error);
     floatingAutoHideState = { edge, hidden: true, restore, bounds, external };
     setFloatingHiddenUiState(true);
     await startFloatingRevealWatch(edge, metrics, restore, bounds);
@@ -896,8 +896,8 @@ async function setFloatingWindowEdgePosition(edge, hidden, dockBounds = null) {
 
   floatingGeometrySyncing = true;
   await invoke('stop_floating_reveal_watch').catch(() => {});
-  await window.setPosition(new PhysicalPosition(Math.round(x), Math.round(y))).catch(console.error);
-  await window.setSize(new PhysicalSize(Math.round(width), Math.round(height))).catch(console.error);
+  await metrics.window.setPosition(new PhysicalPosition(Math.round(x), Math.round(y))).catch(console.error);
+  await metrics.window.setSize(new PhysicalSize(Math.round(width), Math.round(height))).catch(console.error);
   floatingAutoHideState = { edge, hidden: false, restore: null, bounds, external };
   setFloatingHiddenUiState(false);
   stopFloatingRevealPolling();
