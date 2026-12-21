@@ -6,7 +6,7 @@
 
 <h1 align="center">健康提醒助手&ensp;Health&nbsp;Reminder</h1>
 
-<p align="center">跨平台桌面任务排程与提醒工具</p>
+<p align="center">帮你按时休息，也能设置日常提醒</p>
 
 <p align="center">
   <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><strong>下载最新版</strong></a> ·
@@ -25,16 +25,27 @@
   <a href="#演示">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/hero-zh-dark.webp">
-      <img src="./docs/screenshots/hero-zh-light.webp" width="100%" alt="任务列表中同时安排了间隔休息和每日工作小结，右侧是工作小结到点时的全屏提醒">
+      <img src="./docs/screenshots/hero-zh-light.webp" width="100%" alt="左侧是内置提醒和自定义任务，右侧是护眼休息的全屏倒计时">
     </picture>
   </a>
 </p>
 
 ## 为什么你需要它？
 
-- **工作和休息可以一起安排。** 每天 17:30 写工作小结，每隔 45 分钟起身活动。自定义任务和内置提醒各自计时。
-- **看倒计时不用切换窗口。** 悬浮窗显示下一项任务，能贴边收起，鼠标靠近就展开。
-- **专注时也能按时休息。** 提前预告给你留出收尾时间，到点后所有显示器同步显示全屏提醒。
+### 1. 真的能让你休息
+
+- 到了休息时间，所有屏幕都会显示全屏倒计时，哪怕应用已收进托盘。
+- 休息多久由你决定。开启强制休息模式，还能隐藏紧急解锁按钮。
+
+### 2. 贴心不打扰
+
+- 休息前先提醒你保存工作。手头的事还差一点？可以推迟几分钟。
+- 离开电脑一段时间后，应用可自动重置并暂停计时，避免刚回来就提醒你休息。
+
+### 3. 简单好用
+
+- 久坐、喝水、护眼提醒开箱即用，也能添加自定义任务，按间隔或每天定点提醒。
+- 在悬浮窗里就能查看倒计时、暂停或恢复任务，不用切换窗口。
 
 ## 演示
 

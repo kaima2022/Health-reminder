@@ -6,7 +6,7 @@
 
 <h1 align="center">Health Reminder</h1>
 
-<p align="center">A cross-platform desktop app for scheduling tasks and reminders</p>
+<p align="center">Take regular breaks and set your own reminders</p>
 
 <p align="center">
   <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><strong>Download</strong></a> ·
@@ -25,16 +25,27 @@
   <a href="#demo">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/hero-en-dark.webp">
-      <img src="./docs/screenshots/hero-en-light.webp" width="100%" alt="Interval reminders and a daily work task in one list, alongside the full-screen reminder to write a recap.">
+      <img src="./docs/screenshots/hero-en-light.webp" width="100%" alt="Built-in reminders and a custom task alongside a full-screen countdown for an eye break.">
     </picture>
   </a>
 </p>
 
 ## Why Do You Need It?
 
-- **Plan work and breaks together.** Write a recap at 17:30 every day and stand up every 45 minutes. Custom tasks and built-in reminders each follow their own schedule.
-- **Check the next timer without switching windows.** The floating timer can tuck away at the screen edge and reappear when you hover there.
-- **Take breaks even when you’re focused.** An advance warning gives you time to wrap up before the reminder fills every screen.
+### 1. It Actually Makes You Rest
+
+- When it’s time for a break, a full-screen countdown appears on every monitor, even when the app is in the tray.
+- Choose how long each break lasts. Turn on Force Rest Mode to hide the emergency unlock button.
+
+### 2. Thoughtful Without Being Intrusive
+
+- Get a heads-up so you can save your work. Need a few more minutes? Snooze the reminder.
+- When you step away, the app can reset and pause interval timers so you don’t get a break reminder as soon as you return.
+
+### 3. Simple and Easy to Use
+
+- Start with reminders to stand up, drink water, and rest your eyes. Add custom tasks that repeat at intervals or at set times each day.
+- Check the countdown, pause a task, or resume it from the floating window without switching apps.
 
 ## Demo
 
