@@ -98,15 +98,6 @@ Use `npm run tauri build -- --no-bundle` to build the executable locally. Run `n
 </details>
 
 <details>
-<summary>Roadmap</summary>
-
-- [ ] Weekly and monthly reminder completion reports
-- [x] Custom reminder sounds
-- [ ] Automatic quiet mode during full-screen work or gaming
-
-</details>
-
-<details>
 <summary>Version history</summary>
 
 ### v1.9.3 (2026-12-21)

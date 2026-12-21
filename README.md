@@ -98,15 +98,6 @@ npm run tauri dev
 </details>
 
 <details>
-<summary>路线图</summary>
-
-- [ ] 按周、月查看健康提醒完成情况
-- [x] 自定义提醒音
-- [ ] 在全屏工作或游戏时自动静默
-
-</details>
-
-<details>
 <summary>版本记录</summary>
 
 ### v1.9.3 (2026-12-21)
