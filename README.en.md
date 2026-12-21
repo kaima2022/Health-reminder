@@ -1,216 +1,172 @@
+<p align="center">
+  <a href="https://github.com/kaima2022/Health-reminder/releases/latest">
+    <img src="./src-tauri/icons/128x128@2x.png" width="88" alt="Health Reminder app icon">
+  </a>
+</p>
+
 <h1 align="center">Health Reminder</h1>
 
 <p align="center">
-  <a href="https://tauri.app/"><img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-blue?style=flat-square" alt="Platform"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License"></a>
-  <a href="https://github.com/kaima2022/Health-reminder/releases"><img src="https://img.shields.io/badge/Version-1.9.3-orange?style=flat-square" alt="Version"></a>
+  Stand up, drink water, and rest your eyes.<br>
+  Group nearby reminders into one full-screen break across all your monitors.
 </p>
 
 <p align="center">
-  Minimalist, Precise, Efficient — A health guardian app tailored for modern office workers
+  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><strong>Download</strong></a> ·
+  <a href="#demo">20s demo</a> ·
+  <a href="#installation">Install</a> ·
+  <a href="./README.md">简体中文</a>
 </p>
 
 <p align="center">
-  <a href="./README.md">中文</a> | <strong>English</strong>
-</p>
-
----
-
-## Introduction
-
-In today's fast-paced digital era, a healthy body is the cornerstone of high productivity. **Health Reminder** is a high-performance desktop application built with Rust and Tauri, designed to help you take breaks from sitting, stay hydrated, and rest your eyes through intelligent task scheduling and multi-dimensional reminders.
-
----
-
-## Showcase
-
-### v1.8.0 Floating Edge Auto-Hide & Style Controls
-
-<p align="center">
-  <img src="./docs/screenshots/floating-window-edge-autohide.png" alt="Floating edge auto-hide" width="45%">
-  <img src="./docs/screenshots/floating-window-compact-controls.png" alt="Floating compact controls and styling" width="45%">
-</p>
-
-### v1.7.0 Floating Window & Daily Reminders
-
-<p align="center">
-  <img src="./docs/screenshots/floating-window-next.png" alt="Floating next reminder" width="45%">
-  <img src="./docs/screenshots/floating-window-menu.png" alt="Floating task menu" width="45%">
+  <a href="#installation"><img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-334155?style=flat" alt="Windows, macOS and Linux"></a>
+  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.9.3-1677de?style=flat" alt="Version 1.9.3"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-087f72?style=flat" alt="MIT license"></a>
 </p>
 
 <p align="center">
-  <img src="./docs/screenshots/floating-window-paused.png" alt="Floating per-task pause" width="45%">
-  <img src="./docs/screenshots/floating-window-themes.png" alt="Floating color themes" width="45%">
+  <a href="#demo">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/hero-en-dark.webp">
+      <img src="./docs/screenshots/hero-en-light.webp" width="100%" alt="The dashboard and floating timer show the next eye break. A full-screen countdown combines the stand-up and water reminders.">
+    </picture>
+  </a>
 </p>
 
-### Main Interface (Dashboard) & Custom Task Scheduling (Tasks)
+## Installation
 
-<p align="center">
-  <img src="./docs/screenshots/展示1-en.png" alt="Dashboard" width="30%">
+Open **Assets** on the [latest release](https://github.com/kaima2022/Health-reminder/releases/latest) and choose the file with the matching suffix.
 
-  <img src="./docs/screenshots/展示2.png" alt="Tasks" width="30%">
+| System | File to download |
+| --- | --- |
+| Windows x64 | `_x64-setup.exe` |
+| macOS | `_aarch64.dmg` for Apple silicon or `_x64.dmg` for Intel |
+| Linux x86-64 | `_amd64.deb` for Debian or Ubuntu, or `_amd64.AppImage` (make it executable before running) |
 
-  <img src="./docs/screenshots/展示3.png" alt="Tasks" width="30%">
-</p>
+<details>
+<summary>Install or update with Scoop on Windows</summary>
 
-### Pre-notifications & Popups (Notifications)
-
-<p align="center">
-  <img src="./docs/screenshots/预告.png" alt="In-app notification" width="40%">
-
-  <img src="./docs/screenshots/弹窗提醒.png" alt="System notification" width="40%">
-</p>
-
-### System Tray
-
-<p align="center">
-  <img width="176" height="184" alt="Tray icon" src="https://github.com/user-attachments/assets/f7b40cf9-bf2e-4459-84f8-72ee05a4a549" />
-  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-  <img alt="Tray menu" src="docs\screenshots\托盘菜单.png" />
-</p>
-
-
-
-### Multi-Monitor Lock Screen (Supports Strict Mode)
-
-![Lock Screen](./docs/screenshots/锁屏.png)
-
-### Idle Detection - Auto Pause and Reset When Idle
-<p align="center">
-  <img src="./docs/screenshots/空闲监测.png" alt="Dashboard" width="30%">
-</p>
-
-### Custom Lock Screen Background
-
-![Custom Lock Screen Background](./docs/screenshots/自定义锁屏图片.png)
-
-### Settings Interface (Simple & Advanced Settings)
-
-
-
-<p align="center">
-  <img src="./docs/screenshots/设置1.png" alt="Dashboard" width="30%">
-	&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="./docs/screenshots/设置2.png" alt="Tasks" width="30%">
-
-</p>
-
-
-
----
-
-## Why Do You Need It?
-
-### 1. It Actually Makes You Rest
-- **Full-screen rest reminders**: When a task is due, the rest screen covers the desktop even if the main window is minimized to the tray, pulling your attention away from work.
-- **Multi-monitor coverage**: Extended and mirrored displays show the rest screen together and remain on top so a second monitor cannot become an easy escape.
-- **Force Rest Mode**: Normal mode keeps the 3-second emergency unlock control. Force Rest Mode hides only that control while preserving reminder and snooze behavior.
-- **Flexible rest completion**: Confirm manually when the countdown finishes, or enable automatic unlock to return to work without another click.
-- **Lock-screen input guard**: Keyboard input, mouse wheel events, and unrelated clicks are intercepted during the rest countdown to reduce accidental background interaction.
-- **Personalized rest screen**: Configure the rest duration for each task and use a local image as the synchronized lock-screen background across displays.
-- **Reliable countdown freezing**: App lock screens, system locks, global pause, per-task pause, and idle periods freeze the relevant countdowns so they resume without drift.
-
-### 2. Thoughtful Without Being Intrusive
-- **Advance notice**: Configure a separate warning time for every task so you can save your work before the full-screen reminder appears.
-- **Controlled snooze**: Set the snooze duration per task and limit repeated snoozes globally, with an accurate countdown while a task is deferred.
-- **Nearby task merging**: Combine tasks that are close to triggering into one rest period using a configurable threshold, avoiding back-to-back interruptions.
-- **Smart idle detection**: After the computer is idle for a configurable period, selected tasks can reset and pause so they do not trigger immediately when you return.
-- **Media handling policy**: On Windows, leave media untouched, pause only sessions explicitly identified as video, or pause all active media. Music is uninterrupted by default.
-- **Layered notification fallback**: Native notifications, in-app messages, and sound work together; permission or delivery failures fall back visibly instead of silently losing a reminder.
-- **Custom reminder sounds**: Select, test, replace, or clear a local audio file, with the default sound retained as a fallback if playback fails.
-- **Silent auto-start**: Launch with the operating system and go directly to the tray without opening the main window at login.
-
-### 3. Simple and Easy to Use
-- **Complete task system**: Use the built-in sitting, water, and eye-rest reminders or add any number of custom tasks that run independently.
-- **Interval and daily schedules**: Trigger tasks every few minutes or at multiple daily `HH:mm` times, such as 11:00 exercise and 21:00 foot bath.
-- **Fine-grained task controls**: Enable, pause, resume, and reset tasks individually while configuring interval, warning, snooze, rest duration, and idle-reset behavior.
-- **Quick bulk actions**: Pause, resume, or reset everything from the main window or tray, and reset a specific task directly from the tray submenu.
-- **Accurate background timing**: Timers run in the Rust backend rather than depending on UI refreshes, keeping reminders punctual while minimized or tray-resident.
-- **Two floating-window modes**: Keep the next health reminder visible or run a titled custom countdown toward a target date and time.
-- **Floating task controls**: Switch the displayed task from the task menu, then pause, resume, or reset it without affecting other reminders.
-- **Customizable floating window**: Adjust position, width, font size, opacity, background, and text color, with blue, green, teal, dark-blue, and transparent themes.
-- **Edge auto-hide**: Collapse the floating window at a screen edge and reveal it on hover, with dual-monitor seam handling to reduce accidental hiding and cross-screen jumps.
-- **Practical tray menu**: Show the main window, toggle the floating window, pause or resume, reset tasks, and quit, while the tray tooltip shows remaining times.
-- **Themes and languages**: Switch between light and dark themes and between Chinese and English, including synchronized tray and multi-monitor lock-screen text.
-- **Easy updates and cross-platform packages**: Use automatic checks, manual checks, or in-app updates, with installers for Windows, macOS, and Linux plus Scoop support on Windows.
-
----
-
-## Technical Architecture
-
-This product pursues minimal memory usage and startup speed:
-
-- **Backend**: [Rust](https://www.rust-lang.org/) (Tauri 2.0) - Provides secure, high-performance system-level capabilities.
-- **Frontend**: [Vite](https://vitejs.dev/) + Vanilla TypeScript - Minimalist rendering logic ensuring zero-latency UI response.
-- **Communication**: Tauri IPC - High-speed async frontend-backend communication protocol.
-- **Styles**: CSS Variables (Modern Design System) - Silky smooth Apple-style UI.
-
----
-
-## Download & Installation
-
-### Option 1. Installer Package
-
-You can directly go to [GitHub Releases](https://github.com/kaima2022/Health-reminder/releases) to download the latest installer for your system. Supports Windows (.exe), macOS (.dmg), and Linux (.deb, .AppImage).
-
-### Option 2. Windows Scoop Install or Update
+Add the bucket once, then install the app.
 
 ```powershell
-# Add bucket (first time only)
 scoop bucket add health-reminder https://github.com/kaima2022/Health-reminder
-
-# Install
 scoop install health-reminder
-
-# Update
-scoop update health-reminder
 ```
 
-<img width="1025" height="245" alt="image" src="https://github.com/user-attachments/assets/11282b88-4665-4374-9de8-54bdcec27e7f" />
+To update, run `scoop update health-reminder`.
 
+</details>
 
----
+## Demo
 
-## Build from Source
+**Time to stand up, with a water reminder due in 30 seconds.** In **System Settings → Advanced Settings**, turn on **Merge Tasks** and set **Merge Threshold** to 60 seconds. When the break ends, the two timers restart together. The eye break timer picks up where it paused.
 
-If you wish to compile and run this project from source, ensure you have the Rust toolchain and Node.js environment installed.
+<p align="center">
+  <a href="./docs/media/demo-en.mp4?raw=true">
+    <img src="./docs/media/demo-en.webp" width="800" alt="20-second demo of setting a timer, grouping two reminders 30 seconds apart, confirming the break and resuming the countdowns">
+  </a>
+</p>
 
-### 1. Development Mode
+<p align="center">
+  <a href="./docs/media/demo-en.mp4?raw=true">Download the HD demo (MP4, 20 seconds)</a> ·
+  <a href="./docs/media/lake.jpg">Get the lake background</a>
+</p>
+
+## Set up your first reminders
+
+1. **Choose a schedule.** The defaults are 45 minutes for standing up, 60 for water, and 20 for an eye break. Click the gear beside a task to change its interval or schedule it for specific times each day, such as `10:30, 15:30`. You can also add custom tasks.
+2. **Give yourself time to wrap up.** Set the advance warning, snooze time, and break duration for each task. When a reminder is due, it fills the screen even if the app is in the system tray.
+3. **Choose how to return.** The break ends automatically by default. In the demo, **Auto Unlock After Countdown** is off, so you click **Rest Completed** to return.
+
+<p align="center">
+  <img src="./docs/screenshots/schedule-en.png" width="340" alt="Daily water reminders at 10:30 and 15:30 with advance warning, snooze and break duration controls">
+  <img src="./docs/screenshots/preferences-en.png" width="340" alt="Dark theme showing automatic unlock, idle detection and the 60-second merge threshold">
+</p>
+
+### Common questions
+
+<details>
+<summary>Can I leave a full-screen break early?</summary>
+
+In normal mode, hold the unlock button for three seconds or snooze the break if you have snoozes left. **Force Rest Mode** hides the hold-to-unlock button. Your snooze limit still applies.
+
+</details>
+
+<details>
+<summary>How do I check the next timer or pause just one task?</summary>
+
+Enable **Floating Window**. Click the arrow next to the countdown, select a task, then pause, resume, or reset it. Adjust the width, font size, opacity, and colors. The window can hide at the screen edge and reappear on hover, or show a custom countdown.
+
+<p align="center">
+  <img src="./docs/screenshots/menu-en.png" width="340" alt="Floating window menu showing the time left for eye, stand-up and water reminders">
+</p>
+
+</details>
+
+<details>
+<summary>Can I start the app in the background when I sign in?</summary>
+
+Enable auto-start and silent startup to launch directly into the tray. Hover over the tray icon to see the time left. Use the tray menu to pause all reminders, reset one task, or reopen the main window.
+
+</details>
+
+<details>
+<summary>What happens when I step away?</summary>
+
+With **Reset &amp; Pause Tasks When Idle** enabled, interval timers reset and pause once you reach the configured idle threshold. Each interval starts fresh when you return.
+
+</details>
+
+<details>
+<summary>Can I change the background, sound, or media playback?</summary>
+
+Choose a local image and reminder sound in advanced settings. On Windows, the app leaves media playing by default. You can pause just the sessions Windows identifies as video, or pause all active media during breaks.
+
+</details>
+
+<details>
+<summary>How do I update?</summary>
+
+The app checks automatically. You can also check manually in settings or download the [latest release](https://github.com/kaima2022/Health-reminder/releases/latest). If needed, configure and test an HTTP, HTTPS, or SOCKS5 proxy under **Update Proxy**.
+
+</details>
+
+## Development and feedback
+
+[Report an issue](https://github.com/kaima2022/Health-reminder/issues) · [Contribute](./CONTRIBUTING.md) · [Release guide](./docs/VERSION_GUIDE.md)
+
+<details>
+<summary>Run and build from source</summary>
+
+Health Reminder runs its timers in Rust with Tauri 2 and uses Vite, vanilla JavaScript, and CSS for the interface. Install Node.js, Rust, and the [Tauri prerequisites for your platform](https://v2.tauri.app/start/prerequisites/), then run these commands from the repository root.
+
 ```bash
-# Install dependencies
-npm install
-
-# Start development server and application
+npm ci
 npm run tauri dev
 ```
 
-### 2. Build Installer
-```bash
-# Build production version for current system
-npm run tauri build
-```
+Use `npm run tauri build -- --no-bundle` to build the executable locally. Run `npm run tauri build` to package the app. Updater bundles require a signing key.
 
----
+</details>
 
-## Roadmap
+<details>
+<summary>Roadmap</summary>
 
-- [ ] Statistics View: View weekly/monthly health achievement rates.
-- [x] More System Sounds: Support custom upload of reminder sounds.
-- [ ] Focus Mode Integration: Smart silent mode when computer is in fullscreen work or gaming.
+- [ ] Weekly and monthly reminder completion reports
+- [x] Custom reminder sounds
+- [ ] Automatic quiet mode during full-screen work or gaming
+
+</details>
 
 ## Version History
-
-> ### Multiple Update Methods: Auto Check || Manual Check || Installer Update || Scoop Update
-> <img width="505" height="192" alt="image" src="https://github.com/user-attachments/assets/31e4d792-6800-4540-bead-58024aa3ba08" />
-> <img width="377" height="184" alt="image" src="https://github.com/user-attachments/assets/e54b30f4-97c8-4561-9c69-9373a15137ea" />
-
-> #### Scoop update command
-> scoop update health-reminder
 
 ### v1.9.3 (2026-12-21)
 - **Multi-monitor lock-screen stability** ([#31](https://github.com/kaima2022/Health-reminder/issues/31)): Reworked secondary-display WebView2 creation and cleanup to reduce the risk of leftover windows, stopped reminders, and application freezes after repeated lock cycles, and synchronized countdowns across displays.
 - **Lock-screen recovery**: Added heartbeat monitoring to attempt automatic unlock and resume task timers when the frontend stops responding, with logging for secondary-window failures.
 - **Dependency update**: Upgraded to Tauri 2.10 and aligned the Rust and frontend dependencies.
+
+<details>
+<summary>Earlier releases</summary>
 
 ### v1.9.2 (2026-10-17)
 - **Update proxy** ([#30](https://github.com/kaima2022/Health-reminder/issues/30)): Added a persistent custom proxy setting for update checks and downloads, supporting HTTP, HTTPS, and SOCKS5, plus a proxy connectivity test.
@@ -379,23 +335,10 @@ npm run tauri build
 ### v1.0.0 (2025-12-20)
 - Initial release with basic sitting, drinking water, and eye rest countdown features.
 
----
+</details>
 
 ## License
 
 This project is licensed under the **MIT License**. You are free to use, modify, and distribute.
 
----
-
-## Star History
-
-<a href="https://www.star-history.com/?repos=kaima2022%2FHealth-reminder&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=kaima2022/Health-reminder&type=date&theme=dark&legend=top-left&sealed_token=O4ShbOvSkHyW4hLO_VdgKgdn3r9KYEmNbq9hqN4QqEC1yRjXksaK4HyJ-D7UlyfrVI1khI43hkE8aKJFTOH_XVBeR-LdM0fF3PyIqwurQfaBMI48SUjcqUE55GRcyakegztNczzkBVCNqGOIIyhNZ-kRrcY9rSjyzbATRNpwSK7tEjTApR9j-8dMnHbn" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=kaima2022/Health-reminder&type=date&legend=top-left&sealed_token=O4ShbOvSkHyW4hLO_VdgKgdn3r9KYEmNbq9hqN4QqEC1yRjXksaK4HyJ-D7UlyfrVI1khI43hkE8aKJFTOH_XVBeR-LdM0fF3PyIqwurQfaBMI48SUjcqUE55GRcyakegztNczzkBVCNqGOIIyhNZ-kRrcY9rSjyzbATRNpwSK7tEjTApR9j-8dMnHbn" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=kaima2022/Health-reminder&type=date&legend=top-left&sealed_token=O4ShbOvSkHyW4hLO_VdgKgdn3r9KYEmNbq9hqN4QqEC1yRjXksaK4HyJ-D7UlyfrVI1khI43hkE8aKJFTOH_XVBeR-LdM0fF3PyIqwurQfaBMI48SUjcqUE55GRcyakegztNczzkBVCNqGOIIyhNZ-kRrcY9rSjyzbATRNpwSK7tEjTApR9j-8dMnHbn" />
- </picture>
-</a>
-
----
-© 2025 Health Reminder. Wishing you good health every day.
+[All releases](https://github.com/kaima2022/Health-reminder/releases) · [Star History](https://www.star-history.com/?repos=kaima2022%2FHealth-reminder&type=date&legend=top-left)

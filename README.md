@@ -1,217 +1,172 @@
-<h1 align="center">健康办公助手 (Health Reminder)</h1>
+<p align="center">
+  <a href="https://github.com/kaima2022/Health-reminder/releases/latest">
+    <img src="./src-tauri/icons/128x128@2x.png" width="88" alt="Health Reminder 应用图标">
+  </a>
+</p>
+
+<h1 align="center">健康提醒助手&ensp;Health&nbsp;Reminder</h1>
 
 <p align="center">
-  <a href="https://tauri.app/"><img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-blue?style=flat-square" alt="Platform"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License"></a>
-  <a href="https://github.com/kaima2022/Health-reminder/releases"><img src="https://img.shields.io/badge/Version-1.9.3-orange?style=flat-square" alt="Version"></a>
+  提醒你起身、喝水、歇歇眼。<br>
+  相近提醒合并为一次，多屏同步全屏倒计时。
 </p>
 
 <p align="center">
-  极简、精准、高效 — 为现代办公族量身定制的健康守护应用
-</p>
-
-
-<p align="center">
-  <strong>中文</strong> | <a href="./README.en.md">English</a>
-</p>
-
----
-
-## 简介
-
-在快节奏的数字时代，健康的身体是高效生产力的基石。**健康办公助手(Health Reminder)** 是一款基于 Rust 与 Tauri 开发的高性能桌面应用，旨在通过智能化的任务排程与多维提醒，帮助你在专注工作的同时，科学地进行久坐、补水与用眼休息。
-
-
-##  展示
-
-### 悬浮窗靠边隐藏与样式优化
-
-<p align="center">
-  <img src="./docs/screenshots/floating-window-edge-autohide.png" alt="悬浮窗靠边自动隐藏" width="45%">
-  <img src="./docs/screenshots/floating-window-compact-controls.png" alt="悬浮窗紧凑控制与样式" width="45%">
-</p>
-
-### 悬浮窗与定点提醒
-
-<p align="center">
-  <img src="./docs/screenshots/floating-window-next.png" alt="悬浮窗下个提醒" width="45%">
-  <img src="./docs/screenshots/floating-window-menu.png" alt="悬浮窗任务菜单" width="45%">
+  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><strong>下载最新版</strong></a> ·
+  <a href="#演示">20 秒演示</a> ·
+  <a href="#下载与安装">安装</a> ·
+  <a href="./README.en.md">English</a>
 </p>
 
 <p align="center">
-  <img src="./docs/screenshots/floating-window-paused.png" alt="悬浮窗单任务暂停" width="45%">
-  <img src="./docs/screenshots/floating-window-themes.png" alt="悬浮窗多配色" width="45%">
+  <a href="#下载与安装"><img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-334155?style=flat" alt="支持 Windows、macOS 和 Linux"></a>
+  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.9.3-1677de?style=flat" alt="版本 1.9.3"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-087f72?style=flat" alt="MIT 许可证"></a>
 </p>
-
-### 主界面 (Dashboard) & 自定义任务排程 (Tasks)
 
 <p align="center">
-  <img src="./docs/screenshots/展示1.png" alt="Dashboard" width="30%">
-
-  <img src="./docs/screenshots/展示2.png" alt="Tasks" width="30%">
-
-  <img src="./docs/screenshots/展示3.png" alt="Tasks" width="30%">
+  <a href="#演示">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/hero-zh-dark.webp">
+      <img src="./docs/screenshots/hero-zh-light.webp" width="100%" alt="主界面与悬浮窗显示下一次护眼提醒，休息页将久坐与喝水合并为一次全屏倒计时">
+    </picture>
+  </a>
 </p>
-
-### 预告与弹窗 (Notifications)
-
-<p align="center">
-  <img src="./docs/screenshots/预告.png" alt="In-app notification" width="40%">
-
-  <img src="./docs/screenshots/弹窗提醒.png" alt="System notification" width="40%">
-</p>
-
-### 托盘显示
-
-<p align="center">
-  <img width="176" height="184" alt="托盘图标" src="https://github.com/user-attachments/assets/f7b40cf9-bf2e-4459-84f8-72ee05a4a549" />
-  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-  <img alt="托盘菜单" src="docs\screenshots\托盘菜单.png" />
-</p>
-
-
-
-### 多显示屏锁屏功能（支持严格模式）
-
-![锁屏](./docs/screenshots/锁屏.png)
-
-### 空闲监测功能-空闲时自动暂停并且重置
-<p align="center">
-  <img src="./docs/screenshots/空闲监测.png" alt="Dashboard" width="30%">
-</p>
-
-### 自定义锁屏图片
-
-![自定义锁屏图片](./docs/screenshots/自定义锁屏图片.png)
-
-
-### 设置界面（简洁&高级设置）
-
-
-
-<p align="center">
-  <img src="./docs/screenshots/设置1.png" alt="Dashboard" width="30%">
-	&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="./docs/screenshots/设置2.png" alt="Tasks" width="30%">
-
-</p>
-
-
-
----
-
-## 为什么你需要它？
-
-### 1. 真的能让你休息
-- **全屏休息提醒**：任务到点后，即使主窗口已最小化到托盘，也会弹出覆盖桌面的休息界面，真正把注意力从工作中拉回来。
-- **多显示器覆盖**：扩展屏和复制屏场景都会同步显示休息界面，并持续保持置顶，避免转到副屏继续工作。
-- **强制休息模式**：普通模式保留“长按 3 秒紧急解锁”，开启强制休息后会隐藏该入口，其他提醒和推迟行为保持不变。
-- **灵活结束休息**：可以在倒计时结束后手动确认，也可以开启自动解锁，按自己的习惯返回工作。
-- **锁屏输入防护**：休息倒计时期间会拦截键盘、鼠标滚轮和无关点击，减少误操作背景窗口。
-- **个性化休息界面**：每项任务可独立设置锁屏时长，还可以选择本地图片作为主屏与副屏的锁屏背景。
-- **可靠的时间冻结**：应用锁屏、系统锁屏、全局暂停、单任务暂停和空闲期间都会冻结相应倒计时，恢复后不会莫名增加或跳秒。
-
-### 2. 贴心不打扰
-- **提前预告**：每项任务都能独立设置预告秒数，在全屏提醒前先通知你保存工作。
-- **可控推迟**：每项任务可设置推迟分钟数，并通过最大推迟次数限制反复拖延；推迟期间会显示准确的剩余时间。
-- **临近任务合并**：可按自定义阈值把即将到点的多个任务合并成一次休息，避免刚坐下又被连续提醒。
-- **智能空闲检测**：离开电脑超过设定阈值后，可自动重置并暂停选定任务，回来时不会立刻触发不合时宜的提醒。
-- **媒体处理策略**：Windows 上可选择不处理媒体、仅暂停系统明确识别到的视频，或暂停全部活动媒体，默认不会打断音乐。
-- **多重通知兜底**：支持系统通知、应用内提示和提醒声音；通知权限不足或发送失败时会自动回退，不会悄悄漏掉提醒。
-- **自定义提示音**：可以选择、测试和清除本地音频；自定义音频播放失败时仍会回退到默认提示音。
-- **静默自启动**：可随系统登录自动启动并直接隐藏到托盘，不在开机时弹出主窗口打断操作。
-
-### 3. 简单好用
-- **完整的任务系统**：内置久坐、喝水和护眼提醒，也可以添加任意自定义任务，多项提醒彼此独立并行。
-- **间隔与定点调度**：任务既能每隔若干分钟触发，也能设置每天多个 `HH:mm` 时间点，例如 11:00 运动、21:00 泡脚。
-- **任务级精细控制**：每项任务都能独立启停、暂停、恢复和重置，并配置间隔、预告、推迟、锁屏时长与空闲重置策略。
-- **快捷批量操作**：主界面和托盘均支持全局暂停、继续、全部重置；托盘还可以直接重置指定任务。
-- **后台精准计时**：计时器运行在 Rust 后端，不依赖界面刷新，即使窗口最小化或长期驻留托盘也能准时提醒。
-- **两种悬浮窗模式**：置顶悬浮窗可以显示下一个健康提醒，也可以显示带标题和目标时间的自定义倒计时。
-- **悬浮窗任务控制**：通过任务菜单切换当前倒计时，并可直接暂停、恢复或重置当前任务，不影响其他任务。
-- **可定制悬浮窗**：支持拖动、宽度、字体大小、透明度、背景色和文字色设置，并提供蓝色、绿色、青绿、深蓝与透明主题。
-- **靠边自动隐藏**：悬浮窗贴边后可自动收起，鼠标靠近时展开，并针对双显示器中间接缝减少误隐藏和跨屏跳动。
-- **实用托盘菜单**：可显示主窗口、切换悬浮窗、暂停或继续、重置任务和退出；托盘提示会展示任务剩余时间。
-- **主题与语言**：支持亮色/暗色主题和中英文界面，托盘菜单与多屏锁屏文案会同步切换。
-- **便捷更新与跨平台安装**：支持自动检查、手动检查和应用内更新，提供 Windows、macOS、Linux 安装包以及 Windows Scoop 安装与更新。
-
----
-
-## 技术架构
-
-本产品追求极致的内存占用与启动速度：
-
-- **Backend**: [Rust](https://www.rust-lang.org/) (Tauri 2.0) - 提供安全、高性能的系统底层能力。
-- **Frontend**: [Vite](https://vitejs.dev/) + Vanilla TypeScript - 极简的渲染逻辑，确保 UI 响应零延迟。
-- **Communication**: Tauri IPC - 高速的前后端异步通信协议。
-- **Styles**: CSS Variables (Modern Design System) - 丝滑的 Apple 风格 UI。
-
----
 
 ## 下载与安装
 
-### 方式1.安装包
+在 [最新版的 Assets 列表](https://github.com/kaima2022/Health-reminder/releases/latest) 中，按文件名结尾选择安装包。
 
-您可以直接前往 [GitHub Releases](https://github.com/kaima2022/Health-reminder/releases) 页面下载适用于您系统的最新版安装包。支持 Windows (.exe), macOS (.dmg), 以及 Linux (.deb, .AppImage)。
+| 系统 | 下载哪个文件 |
+| --- | --- |
+| Windows | 64 位系统选 `_x64-setup.exe` |
+| macOS | Apple 芯片选 `_aarch64.dmg`，Intel 芯片选 `_x64.dmg` |
+| Linux x86-64 | Debian / Ubuntu 选 `_amd64.deb`，也可下载 `_amd64.AppImage` 并赋予执行权限 |
 
-### 方式2. Windows Scoop 安装或更新
+<details>
+<summary>在 Windows 上用 Scoop 安装或更新</summary>
+
+首次安装时添加软件源，再安装应用。
 
 ```powershell
-# 添加 bucket（首次安装）
 scoop bucket add health-reminder https://github.com/kaima2022/Health-reminder
-
-# 安装
 scoop install health-reminder
-
-# 更新
-scoop update health-reminder
 ```
 
-<img width="1025" height="245" alt="image" src="https://github.com/user-attachments/assets/11282b88-4665-4374-9de8-54bdcec27e7f" />
+后续更新运行 `scoop update health-reminder`。
 
+</details>
 
----
+## 演示
 
-## 从代码构建
+**久坐提醒到了，30 秒后又该喝水。** 打开「系统设置 → 高级设置 → 合并任务」，将合并阈值设为 60 秒。两项提醒就会一起出现。休息结束后，久坐和喝水重新计时，护眼倒计时接着走。
 
-如果您希望从源码编译并运行本项目，请确保您的系统中已安装 Rust 工具链与 Node.js 环境。
+<p align="center">
+  <a href="./docs/media/demo-zh.mp4?raw=true">
+    <img src="./docs/media/demo-zh.webp" width="800" alt="展开任务设置，查看相差 30 秒的两个倒计时，合并休息，确认完成后恢复计时">
+  </a>
+</p>
 
-### 1. 开发环境运行
+<p align="center">
+  <a href="./docs/media/demo-zh.mp4?raw=true">下载高清演示（MP4，20 秒）</a> ·
+  <a href="./docs/media/lake.jpg">获取演示中的山湖背景</a>
+</p>
+
+## 设置你的第一组提醒
+
+1. **选时间。** 默认每 45 分钟提醒起身、60 分钟喝水、20 分钟护眼。点任务旁的齿轮，可以把喝水改成每天 `10:30, 15:30` 定点提醒，也可以添加自己的任务。
+2. **留出收尾时间。** 给每项任务设置提前预告、推迟分钟数和休息时长。提醒到点后会全屏显示，即使主窗口已收进托盘。
+3. **选择结束方式。** 默认倒计时结束后自动返回。演示里关闭了「倒计时结束自动解锁」，所以需要点击「已完成休息」。
+
+<p align="center">
+  <img src="./docs/screenshots/schedule-zh.png" width="340" alt="喝水任务设为每天 10:30 和 15:30 提醒，可分别设置预告、推迟与休息时长">
+  <img src="./docs/screenshots/preferences-zh.png" width="340" alt="深色主题的高级设置，包含自动解锁、空闲检测和 60 秒合并阈值">
+</p>
+
+### 常见问题
+
+<details>
+<summary>全屏休息时，临时有事怎么办？</summary>
+
+普通模式下，长按解锁按钮 3 秒即可紧急解锁，也可以在允许的次数内推迟。开启「强制休息模式」会隐藏长按解锁按钮，推迟仍按你的设置执行。
+
+</details>
+
+<details>
+<summary>如何只看倒计时，或单独暂停一项提醒？</summary>
+
+开启「悬浮窗」，点时间旁的箭头选择任务，再使用小窗的暂停、继续或重置按钮。你可以调整小窗的宽度、字号、透明度和配色，也可以让它在屏幕边缘自动收起，或切换为自定义倒计时。
+
+<p align="center">
+  <img src="./docs/screenshots/menu-zh.png" width="340" alt="悬浮窗的任务选择菜单，显示护眼、久坐、喝水的剩余时间">
+</p>
+
+</details>
+
+<details>
+<summary>可以从开机起就在后台运行吗？</summary>
+
+开启「开机自启动」和「静默自启」，登录后应用会直接进入托盘。鼠标悬停在托盘图标上可以看剩余时间，右键菜单可以暂停全部提醒、重置单个任务或重新打开主窗口。
+
+</details>
+
+<details>
+<summary>离开电脑后，回来会立刻弹出提醒吗？</summary>
+
+开启「空闲时重置并暂停任务」后，空闲时间达到设定阈值时，应用会重置并暂停间隔计时。再次操作电脑时，间隔计时从头开始。
+
+</details>
+
+<details>
+<summary>能换休息背景、提示音或调整媒体播放吗？</summary>
+
+在高级设置里选择本地图片和提示音。Windows 上还可以选择休息时如何处理媒体，默认继续播放，也可仅暂停系统识别为视频的会话，或暂停全部活动媒体。
+
+</details>
+
+<details>
+<summary>如何更新？</summary>
+
+应用会自动检查更新，也可以在设置里手动检查。需要代理时，在「更新代理」中填入 HTTP、HTTPS 或 SOCKS5 地址并测试连接。也可直接从 [Releases](https://github.com/kaima2022/Health-reminder/releases/latest) 下载安装包。
+
+</details>
+
+## 开发与反馈
+
+[反馈问题](https://github.com/kaima2022/Health-reminder/issues) · [参与贡献](./CONTRIBUTING.md) · [版本发布指南](./docs/VERSION_GUIDE.md)
+
+<details>
+<summary>从源码运行和构建</summary>
+
+应用使用 Tauri 2 和 Rust 运行后台计时器，界面使用 Vite、原生 JavaScript 和 CSS。安装 Node.js、Rust 和 [Tauri 平台依赖](https://v2.tauri.app/start/prerequisites/) 后，在项目根目录运行以下命令。
+
 ```bash
-# 安装依赖
-npm install
-
-# 启动开发服务器与应用
+npm ci
 npm run tauri dev
 ```
 
-### 2. 生成安装包
-```bash
-# 构建适用于当前系统的正式版本
-npm run tauri build
-```
+运行 `npm run tauri build -- --no-bundle` 可构建本机可执行文件。制作安装包使用 `npm run tauri build`，发布更新包需要配置签名密钥。
 
----
+</details>
 
-## 后续路线图
+<details>
+<summary>路线图</summary>
 
-- [ ] 数据统计视图：查看周/月健康达成率。
-- [x] 更多系统音效：支持自定义上传提醒音。
-- [ ] 专注模式联动：在电脑全屏工作或游戏时智能静默。
+- [ ] 按周、月查看健康提醒完成情况
+- [x] 自定义提醒音
+- [ ] 在全屏工作或游戏时自动静默
+
+</details>
 
 ## 版本记录
-
-> ### 多种更新方式：自动检查更新 || 手动检查更新 || 安装包更新 || Scoop 更新 
-> <img width="505" height="192" alt="image" src="https://github.com/user-attachments/assets/31e4d792-6800-4540-bead-58024aa3ba08" />
-> <img width="377" height="184" alt="image" src="https://github.com/user-attachments/assets/e54b30f4-97c8-4561-9c69-9373a15137ea" />
-
-> #### scoop 更新命令
-> scoop update health-reminder
 
 ### v1.9.3 (2026-12-21)
 - **多屏锁屏稳定性修复**（[#31](https://github.com/kaima2022/Health-reminder/issues/31)）：调整副屏 WebView2 的创建和销毁流程，降低连续锁屏后窗口残留、提醒停止及应用卡死的风险，并统一主副屏倒计时。
 - **锁屏异常恢复**：加入前后端心跳检测，当前端失去响应时尝试解除锁屏并恢复任务计时，同时记录副屏窗口异常。
 - **依赖更新**：升级 Tauri 至 2.10，统一 Rust 和前端依赖版本。
+
+<details>
+<summary>查看更早版本的更新记录</summary>
 
 ### v1.9.2 (2026-10-17)
 - **更新代理**（[#30](https://github.com/kaima2022/Health-reminder/issues/30)）：新增可持久化的自定义代理设置，支持 HTTP、HTTPS 和 SOCKS5，用于检查更新与下载安装，并提供代理连通性测试。
@@ -380,23 +335,10 @@ npm run tauri build
 ### v1.0.0 (2025-12-20)
 - 初始版本发布，包含基础的久坐、喝水、护眼倒计时功能。
 
----
+</details>
 
 ## 许可证
 
 本项目遵循 **MIT License**。您可以自由地使用、修改和分发。
 
----
-
-## Star History
-
-<a href="https://www.star-history.com/?repos=kaima2022%2FHealth-reminder&type=date&legend=top-left">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=kaima2022/Health-reminder&type=date&theme=dark&legend=top-left&sealed_token=O4ShbOvSkHyW4hLO_VdgKgdn3r9KYEmNbq9hqN4QqEC1yRjXksaK4HyJ-D7UlyfrVI1khI43hkE8aKJFTOH_XVBeR-LdM0fF3PyIqwurQfaBMI48SUjcqUE55GRcyakegztNczzkBVCNqGOIIyhNZ-kRrcY9rSjyzbATRNpwSK7tEjTApR9j-8dMnHbn" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=kaima2022/Health-reminder&type=date&legend=top-left&sealed_token=O4ShbOvSkHyW4hLO_VdgKgdn3r9KYEmNbq9hqN4QqEC1yRjXksaK4HyJ-D7UlyfrVI1khI43hkE8aKJFTOH_XVBeR-LdM0fF3PyIqwurQfaBMI48SUjcqUE55GRcyakegztNczzkBVCNqGOIIyhNZ-kRrcY9rSjyzbATRNpwSK7tEjTApR9j-8dMnHbn" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=kaima2022/Health-reminder&type=date&legend=top-left&sealed_token=O4ShbOvSkHyW4hLO_VdgKgdn3r9KYEmNbq9hqN4QqEC1yRjXksaK4HyJ-D7UlyfrVI1khI43hkE8aKJFTOH_XVBeR-LdM0fF3PyIqwurQfaBMI48SUjcqUE55GRcyakegztNczzkBVCNqGOIIyhNZ-kRrcY9rSjyzbATRNpwSK7tEjTApR9j-8dMnHbn" />
- </picture>
-</a>
-
----
-© 2025 健康办公助手. 愿你每天都有好身体。
+[全部发布版本](https://github.com/kaima2022/Health-reminder/releases) · [Star History](https://www.star-history.com/?repos=kaima2022%2FHealth-reminder&type=date&legend=top-left)
