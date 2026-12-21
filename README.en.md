@@ -6,15 +6,12 @@
 
 <h1 align="center">Health Reminder</h1>
 
-<p align="center">
-  Stand up, drink water, and rest your eyes.<br>
-  Group nearby reminders into one full-screen break across all your monitors.
-</p>
+<p align="center">A cross-platform desktop app for scheduling tasks and reminders</p>
 
 <p align="center">
   <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><strong>Download</strong></a> ·
   <a href="#demo">20s demo</a> ·
-  <a href="#installation">Install</a> ·
+  <a href="./docs/guide-en.md">User guide</a> ·
   <a href="./README.md">简体中文</a>
 </p>
 
@@ -28,7 +25,7 @@
   <a href="#demo">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/hero-en-dark.webp">
-      <img src="./docs/screenshots/hero-en-light.webp" width="100%" alt="The dashboard and floating timer show the next eye break. A full-screen countdown combines the stand-up and water reminders.">
+      <img src="./docs/screenshots/hero-en-light.webp" width="100%" alt="Interval reminders and a daily work task in one list, alongside the full-screen reminder to write a recap.">
     </picture>
   </a>
 </p>
@@ -59,81 +56,22 @@ To update, run `scoop update health-reminder`.
 
 ## Demo
 
-**Time to stand up, with a water reminder due in 30 seconds.** In **System Settings → Advanced Settings**, turn on **Merge Tasks** and set **Merge Threshold** to 60 seconds. When the break ends, the two timers restart together. The eye break timer picks up where it paused.
+**Write a recap at 17:30 every day and stand up every 45 minutes.** Schedule daily tasks and repeating intervals in the same list. When a reminder is due, it fills all your screens.
 
 <p align="center">
   <a href="./docs/media/demo-en.mp4?raw=true">
-    <img src="./docs/media/demo-en.webp" width="800" alt="20-second demo of setting a timer, grouping two reminders 30 seconds apart, confirming the break and resuming the countdowns">
+    <img src="./docs/media/demo-en.webp" width="800" alt="Add a daily recap at 17:30 alongside a 45-minute stand-up timer, then see the recap reminder fill the screen">
   </a>
 </p>
 
 <p align="center">
-  <a href="./docs/media/demo-en.mp4?raw=true">Download the HD demo (MP4, 20 seconds)</a> ·
-  <a href="./docs/media/lake.jpg">Get the lake background</a>
+  <a href="./docs/media/demo-en.mp4?raw=true">Download the demo (MP4, 20 seconds)</a> ·
+  <a href="./docs/guide-en.md">Set up your first tasks</a>
 </p>
 
-## Set up your first reminders
+## Docs and support
 
-1. **Choose a schedule.** The defaults are 45 minutes for standing up, 60 for water, and 20 for an eye break. Click the gear beside a task to change its interval or schedule it for specific times each day, such as `10:30, 15:30`. You can also add custom tasks.
-2. **Give yourself time to wrap up.** Set the advance warning, snooze time, and break duration for each task. When a reminder is due, it fills the screen even if the app is in the system tray.
-3. **Choose how to return.** The break ends automatically by default. In the demo, **Auto Unlock After Countdown** is off, so you click **Rest Completed** to return.
-
-<p align="center">
-  <img src="./docs/screenshots/schedule-en.png" width="340" alt="Daily water reminders at 10:30 and 15:30 with advance warning, snooze and break duration controls">
-  <img src="./docs/screenshots/preferences-en.png" width="340" alt="Dark theme showing automatic unlock, idle detection and the 60-second merge threshold">
-</p>
-
-### Common questions
-
-<details>
-<summary>Can I leave a full-screen break early?</summary>
-
-In normal mode, hold the unlock button for three seconds or snooze the break if you have snoozes left. **Force Rest Mode** hides the hold-to-unlock button. Your snooze limit still applies.
-
-</details>
-
-<details>
-<summary>How do I check the next timer or pause just one task?</summary>
-
-Enable **Floating Window**. Click the arrow next to the countdown, select a task, then pause, resume, or reset it. Adjust the width, font size, opacity, and colors. The window can hide at the screen edge and reappear on hover, or show a custom countdown.
-
-<p align="center">
-  <img src="./docs/screenshots/menu-en.png" width="340" alt="Floating window menu showing the time left for eye, stand-up and water reminders">
-</p>
-
-</details>
-
-<details>
-<summary>Can I start the app in the background when I sign in?</summary>
-
-Enable auto-start and silent startup to launch directly into the tray. Hover over the tray icon to see the time left. Use the tray menu to pause all reminders, reset one task, or reopen the main window.
-
-</details>
-
-<details>
-<summary>What happens when I step away?</summary>
-
-With **Reset &amp; Pause Tasks When Idle** enabled, interval timers reset and pause once you reach the configured idle threshold. Each interval starts fresh when you return.
-
-</details>
-
-<details>
-<summary>Can I change the background, sound, or media playback?</summary>
-
-Choose a local image and reminder sound in advanced settings. On Windows, the app leaves media playing by default. You can pause just the sessions Windows identifies as video, or pause all active media during breaks.
-
-</details>
-
-<details>
-<summary>How do I update?</summary>
-
-The app checks automatically. You can also check manually in settings or download the [latest release](https://github.com/kaima2022/Health-reminder/releases/latest). If needed, configure and test an HTTP, HTTPS, or SOCKS5 proxy under **Update Proxy**.
-
-</details>
-
-## Development and feedback
-
-[Report an issue](https://github.com/kaima2022/Health-reminder/issues) · [Contribute](./CONTRIBUTING.md) · [Release guide](./docs/VERSION_GUIDE.md)
+[User guide](./docs/guide-en.md) · [Report an issue](https://github.com/kaima2022/Health-reminder/issues) · [Contribute](./CONTRIBUTING.md) · [Releases](https://github.com/kaima2022/Health-reminder/releases)
 
 <details>
 <summary>Run and build from source</summary>
@@ -158,15 +96,13 @@ Use `npm run tauri build -- --no-bundle` to build the executable locally. Run `n
 
 </details>
 
-## Version History
+<details>
+<summary>Version history</summary>
 
 ### v1.9.3 (2026-12-21)
 - **Multi-monitor lock-screen stability** ([#31](https://github.com/kaima2022/Health-reminder/issues/31)): Reworked secondary-display WebView2 creation and cleanup to reduce the risk of leftover windows, stopped reminders, and application freezes after repeated lock cycles, and synchronized countdowns across displays.
 - **Lock-screen recovery**: Added heartbeat monitoring to attempt automatic unlock and resume task timers when the frontend stops responding, with logging for secondary-window failures.
 - **Dependency update**: Upgraded to Tauri 2.10 and aligned the Rust and frontend dependencies.
-
-<details>
-<summary>Earlier releases</summary>
 
 ### v1.9.2 (2026-10-17)
 - **Update proxy** ([#30](https://github.com/kaima2022/Health-reminder/issues/30)): Added a persistent custom proxy setting for update checks and downloads, supporting HTTP, HTTPS, and SOCKS5, plus a proxy connectivity test.
@@ -337,8 +273,4 @@ Use `npm run tauri build -- --no-bundle` to build the executable locally. Run `n
 
 </details>
 
-## License
-
-This project is licensed under the **MIT License**. You are free to use, modify, and distribute.
-
-[All releases](https://github.com/kaima2022/Health-reminder/releases) · [Star History](https://www.star-history.com/?repos=kaima2022%2FHealth-reminder&type=date&legend=top-left)
+[MIT license](./LICENSE) · [Star History](https://www.star-history.com/?repos=kaima2022%2FHealth-reminder&type=date&legend=top-left)

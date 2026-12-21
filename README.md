@@ -6,15 +6,12 @@
 
 <h1 align="center">健康提醒助手&ensp;Health&nbsp;Reminder</h1>
 
-<p align="center">
-  提醒你起身、喝水、歇歇眼。<br>
-  相近提醒合并为一次，多屏同步全屏倒计时。
-</p>
+<p align="center">跨平台桌面任务排程与提醒工具</p>
 
 <p align="center">
   <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><strong>下载最新版</strong></a> ·
   <a href="#演示">20 秒演示</a> ·
-  <a href="#下载与安装">安装</a> ·
+  <a href="./docs/guide-zh.md">使用指南</a> ·
   <a href="./README.en.md">English</a>
 </p>
 
@@ -28,14 +25,14 @@
   <a href="#演示">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/hero-zh-dark.webp">
-      <img src="./docs/screenshots/hero-zh-light.webp" width="100%" alt="主界面与悬浮窗显示下一次护眼提醒，休息页将久坐与喝水合并为一次全屏倒计时">
+      <img src="./docs/screenshots/hero-zh-light.webp" width="100%" alt="任务列表中同时安排了间隔休息和每日工作小结，右侧是工作小结到点时的全屏提醒">
     </picture>
   </a>
 </p>
 
 ## 下载与安装
 
-在 [最新版的 Assets 列表](https://github.com/kaima2022/Health-reminder/releases/latest) 中，按文件名结尾选择安装包。
+打开 [最新版下载页](https://github.com/kaima2022/Health-reminder/releases/latest)，在 **Assets** 中选择适合你系统的安装包。
 
 | 系统 | 下载哪个文件 |
 | --- | --- |
@@ -59,81 +56,22 @@ scoop install health-reminder
 
 ## 演示
 
-**久坐提醒到了，30 秒后又该喝水。** 打开「系统设置 → 高级设置 → 合并任务」，将合并阈值设为 60 秒。两项提醒就会一起出现。休息结束后，久坐和喝水重新计时，护眼倒计时接着走。
+**每天 17:30 写工作小结，每隔 45 分钟起身活动。** 你可以在同一张任务列表里安排每日定点和固定间隔两种提醒。任务到点时，所有显示器都会显示全屏提醒。
 
 <p align="center">
   <a href="./docs/media/demo-zh.mp4?raw=true">
-    <img src="./docs/media/demo-zh.webp" width="800" alt="展开任务设置，查看相差 30 秒的两个倒计时，合并休息，确认完成后恢复计时">
+    <img src="./docs/media/demo-zh.webp" width="800" alt="添加「写工作小结」任务并设为每天 17:30 提醒，查看并行的 45 分钟久坐提醒和工作小结的全屏提醒">
   </a>
 </p>
 
 <p align="center">
-  <a href="./docs/media/demo-zh.mp4?raw=true">下载高清演示（MP4，20 秒）</a> ·
-  <a href="./docs/media/lake.jpg">获取演示中的山湖背景</a>
+  <a href="./docs/media/demo-zh.mp4?raw=true">下载演示视频（MP4，20 秒）</a> ·
+  <a href="./docs/guide-zh.md">设置第一组任务</a>
 </p>
 
-## 设置你的第一组提醒
+## 文档与支持
 
-1. **选时间。** 默认每 45 分钟提醒起身、60 分钟喝水、20 分钟护眼。点任务旁的齿轮，可以把喝水改成每天 `10:30, 15:30` 定点提醒，也可以添加自己的任务。
-2. **留出收尾时间。** 给每项任务设置提前预告、推迟分钟数和休息时长。提醒到点后会全屏显示，即使主窗口已收进托盘。
-3. **选择结束方式。** 默认倒计时结束后自动返回。演示里关闭了「倒计时结束自动解锁」，所以需要点击「已完成休息」。
-
-<p align="center">
-  <img src="./docs/screenshots/schedule-zh.png" width="340" alt="喝水任务设为每天 10:30 和 15:30 提醒，可分别设置预告、推迟与休息时长">
-  <img src="./docs/screenshots/preferences-zh.png" width="340" alt="深色主题的高级设置，包含自动解锁、空闲检测和 60 秒合并阈值">
-</p>
-
-### 常见问题
-
-<details>
-<summary>全屏休息时，临时有事怎么办？</summary>
-
-普通模式下，长按解锁按钮 3 秒即可紧急解锁，也可以在允许的次数内推迟。开启「强制休息模式」会隐藏长按解锁按钮，推迟仍按你的设置执行。
-
-</details>
-
-<details>
-<summary>如何只看倒计时，或单独暂停一项提醒？</summary>
-
-开启「悬浮窗」，点时间旁的箭头选择任务，再使用小窗的暂停、继续或重置按钮。你可以调整小窗的宽度、字号、透明度和配色，也可以让它在屏幕边缘自动收起，或切换为自定义倒计时。
-
-<p align="center">
-  <img src="./docs/screenshots/menu-zh.png" width="340" alt="悬浮窗的任务选择菜单，显示护眼、久坐、喝水的剩余时间">
-</p>
-
-</details>
-
-<details>
-<summary>可以从开机起就在后台运行吗？</summary>
-
-开启「开机自启动」和「静默自启」，登录后应用会直接进入托盘。鼠标悬停在托盘图标上可以看剩余时间，右键菜单可以暂停全部提醒、重置单个任务或重新打开主窗口。
-
-</details>
-
-<details>
-<summary>离开电脑后，回来会立刻弹出提醒吗？</summary>
-
-开启「空闲时重置并暂停任务」后，空闲时间达到设定阈值时，应用会重置并暂停间隔计时。再次操作电脑时，间隔计时从头开始。
-
-</details>
-
-<details>
-<summary>能换休息背景、提示音或调整媒体播放吗？</summary>
-
-在高级设置里选择本地图片和提示音。Windows 上还可以选择休息时如何处理媒体，默认继续播放，也可仅暂停系统识别为视频的会话，或暂停全部活动媒体。
-
-</details>
-
-<details>
-<summary>如何更新？</summary>
-
-应用会自动检查更新，也可以在设置里手动检查。需要代理时，在「更新代理」中填入 HTTP、HTTPS 或 SOCKS5 地址并测试连接。也可直接从 [Releases](https://github.com/kaima2022/Health-reminder/releases/latest) 下载安装包。
-
-</details>
-
-## 开发与反馈
-
-[反馈问题](https://github.com/kaima2022/Health-reminder/issues) · [参与贡献](./CONTRIBUTING.md) · [版本发布指南](./docs/VERSION_GUIDE.md)
+[使用指南](./docs/guide-zh.md) · [反馈问题](https://github.com/kaima2022/Health-reminder/issues) · [参与贡献](./CONTRIBUTING.md) · [发布记录](https://github.com/kaima2022/Health-reminder/releases)
 
 <details>
 <summary>从源码运行和构建</summary>
@@ -158,15 +96,13 @@ npm run tauri dev
 
 </details>
 
-## 版本记录
+<details>
+<summary>版本记录</summary>
 
 ### v1.9.3 (2026-12-21)
 - **多屏锁屏稳定性修复**（[#31](https://github.com/kaima2022/Health-reminder/issues/31)）：调整副屏 WebView2 的创建和销毁流程，降低连续锁屏后窗口残留、提醒停止及应用卡死的风险，并统一主副屏倒计时。
 - **锁屏异常恢复**：加入前后端心跳检测，当前端失去响应时尝试解除锁屏并恢复任务计时，同时记录副屏窗口异常。
 - **依赖更新**：升级 Tauri 至 2.10，统一 Rust 和前端依赖版本。
-
-<details>
-<summary>查看更早版本的更新记录</summary>
 
 ### v1.9.2 (2026-10-17)
 - **更新代理**（[#30](https://github.com/kaima2022/Health-reminder/issues/30)）：新增可持久化的自定义代理设置，支持 HTTP、HTTPS 和 SOCKS5，用于检查更新与下载安装，并提供代理连通性测试。
@@ -337,8 +273,4 @@ npm run tauri dev
 
 </details>
 
-## 许可证
-
-本项目遵循 **MIT License**。您可以自由地使用、修改和分发。
-
-[全部发布版本](https://github.com/kaima2022/Health-reminder/releases) · [Star History](https://www.star-history.com/?repos=kaima2022%2FHealth-reminder&type=date&legend=top-left)
+[MIT 许可证](./LICENSE) · [Star History](https://www.star-history.com/?repos=kaima2022%2FHealth-reminder&type=date&legend=top-left)
