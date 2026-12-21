@@ -3,7 +3,7 @@
 <p align="center">
   <a href="https://tauri.app/"><img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-blue?style=flat-square" alt="Platform"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License"></a>
-  <a href="https://github.com/kaima2022/Health-reminder/releases"><img src="https://img.shields.io/badge/Version-1.9.2-orange?style=flat-square" alt="Version"></a>
+  <a href="https://github.com/kaima2022/Health-reminder/releases"><img src="https://img.shields.io/badge/Version-1.9.3-orange?style=flat-square" alt="Version"></a>
 </p>
 
 <p align="center">
@@ -206,6 +206,11 @@ npm run tauri build
 
 > #### Scoop update command
 > scoop update health-reminder
+
+### v1.9.3 (2026-12-21)
+- **Multi-monitor lock-screen stability** ([#31](https://github.com/kaima2022/Health-reminder/issues/31)): Reworked secondary-display WebView2 creation and cleanup to reduce the risk of leftover windows, stopped reminders, and application freezes after repeated lock cycles, and synchronized countdowns across displays.
+- **Lock-screen recovery**: Added heartbeat monitoring to attempt automatic unlock and resume task timers when the frontend stops responding, with logging for secondary-window failures.
+- **Dependency update**: Upgraded to Tauri 2.10 and aligned the Rust and frontend dependencies.
 
 ### v1.9.2 (2026-10-17)
 - **Update proxy** ([#30](https://github.com/kaima2022/Health-reminder/issues/30)): Added a persistent custom proxy setting for update checks and downloads, supporting HTTP, HTTPS, and SOCKS5, plus a proxy connectivity test.

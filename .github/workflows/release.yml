@@ -35,6 +35,9 @@ jobs:
           - Linux: AppImage and Debian packages.
 
           ### Highlights
+          - Improved Windows multi-monitor lock-screen window creation and cleanup, with synchronized countdowns (issue #31).
+          - Added lock-session heartbeat monitoring and timer recovery when the frontend becomes unresponsive.
+          - Updated Rust and frontend Tauri dependencies to 2.10.
           - Parallel health reminders for sitting, water, eye rest, and custom tasks.
           - Custom notification sounds with system sound fallback.
           - Silent auto-start and tray-first startup support.

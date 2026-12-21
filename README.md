@@ -3,7 +3,7 @@
 <p align="center">
   <a href="https://tauri.app/"><img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-blue?style=flat-square" alt="Platform"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License"></a>
-  <a href="https://github.com/kaima2022/Health-reminder/releases"><img src="https://img.shields.io/badge/Version-1.9.2-orange?style=flat-square" alt="Version"></a>
+  <a href="https://github.com/kaima2022/Health-reminder/releases"><img src="https://img.shields.io/badge/Version-1.9.3-orange?style=flat-square" alt="Version"></a>
 </p>
 
 <p align="center">
@@ -207,6 +207,11 @@ npm run tauri build
 
 > #### scoop 更新命令
 > scoop update health-reminder
+
+### v1.9.3 (2026-12-21)
+- **多屏锁屏稳定性修复**（[#31](https://github.com/kaima2022/Health-reminder/issues/31)）：调整副屏 WebView2 的创建和销毁流程，降低连续锁屏后窗口残留、提醒停止及应用卡死的风险，并统一主副屏倒计时。
+- **锁屏异常恢复**：加入前后端心跳检测，当前端失去响应时尝试解除锁屏并恢复任务计时，同时记录副屏窗口异常。
+- **依赖更新**：升级 Tauri 至 2.10，统一 Rust 和前端依赖版本。
 
 ### v1.9.2 (2026-10-17)
 - **更新代理**（[#30](https://github.com/kaima2022/Health-reminder/issues/30)）：新增可持久化的自定义代理设置，支持 HTTP、HTTPS 和 SOCKS5，用于检查更新与下载安装，并提供代理连通性测试。
