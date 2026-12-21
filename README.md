@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="#下载与安装"><img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-334155?style=flat" alt="支持 Windows、macOS 和 Linux"></a>
-  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.9.4-1677de?style=flat" alt="版本 1.9.4"></a>
+  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.9.5-1677de?style=flat" alt="版本 1.9.5"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-087f72?style=flat" alt="MIT 许可证"></a>
 </p>
 
@@ -99,6 +99,13 @@ npm run tauri dev
 
 <details>
 <summary>版本记录</summary>
+
+### v1.9.5 (2026-12-21)
+
+- 修复暂停后重置计时、系统锁屏与手动暂停重叠时，倒计时被额外延长的问题。
+- 合并提醒时跳过已暂停或推迟的任务。提前合并的定点提醒在原定时间不会再次弹出。
+- 修复在主窗口更改设置时，悬浮窗的尺寸、字号和所选任务被覆盖的问题。
+- 修复英文休息倒计时的单位显示。副屏窗口连续创建失败 3 次后，应用会等待 5 分钟，在下次休息时重试。
 
 ### v1.9.4 (2026-12-21)
 

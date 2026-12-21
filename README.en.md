@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="#installation"><img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-334155?style=flat" alt="Windows, macOS and Linux"></a>
-  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.9.4-1677de?style=flat" alt="Version 1.9.4"></a>
+  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.9.5-1677de?style=flat" alt="Version 1.9.5"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-087f72?style=flat" alt="MIT license"></a>
 </p>
 
@@ -99,6 +99,13 @@ Use `npm run tauri build -- --no-bundle` to build the executable locally. Run `n
 
 <details>
 <summary>Version history</summary>
+
+### v1.9.5 (2026-12-21)
+
+- Fixed extended countdowns after resetting a paused timer or locking the computer during a manual pause.
+- Paused and snoozed tasks are excluded from merged breaks. Daily reminders included early in a break no longer repeat at their scheduled time.
+- Changing preferences in the main window now preserves the floating timer’s size, text scale, and selected task.
+- Fixed English countdown units across displays. After three failed attempts to open a secondary window, the app retries on the first break after a five-minute cooldown.
 
 ### v1.9.4 (2026-12-21)
 
