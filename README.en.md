@@ -51,7 +51,7 @@
 
 <p align="center">
   <a href="./docs/media/demo-en.mp4?raw=true">
-    <img src="./docs/media/demo-en.webp" width="800" alt="Schedule a daily recap alongside an interval timer. Change the floating timer’s color, width and text size, hide it at the screen edge, hover to reveal it, and see the full-screen reminder.">
+    <img src="./docs/media/demo-en.webp" width="800" alt="Set reminders to stand up every 30 minutes and drink water at 10:30 and 15:30. Change the floating timer’s color, width and text size, hide it at the screen edge, hover to reveal it, and see a full-screen water reminder.">
   </a>
 </p>
 

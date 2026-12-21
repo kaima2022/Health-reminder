@@ -51,7 +51,7 @@
 
 <p align="center">
   <a href="./docs/media/demo-zh.mp4?raw=true">
-    <img src="./docs/media/demo-zh.webp" width="800" alt="添加每天 17:30 的工作小结，与间隔提醒并行。调整悬浮窗配色、宽度和字号，拖到屏幕边缘收起，鼠标靠近时展开，最后显示全屏提醒。">
+    <img src="./docs/media/demo-zh.webp" width="800" alt="设置每隔 30 分钟起身活动，每天 10:30 和 15:30 喝水。调整悬浮窗配色、宽度和字号，演示贴边收起、悬停展开和全屏喝水提醒。">
   </a>
 </p>
 
