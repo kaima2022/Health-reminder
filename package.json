@@ -10,7 +10,7 @@
     "tauri": "tauri"
   },
   "dependencies": {
-    "@tauri-apps/api": "~2.9.0",
+    "@tauri-apps/api": "~2.10.1",
     "@tauri-apps/plugin-autostart": "^2.5.1",
     "@tauri-apps/plugin-dialog": "~2.6.0",
     "@tauri-apps/plugin-notification": "^2.3.3",
@@ -18,7 +18,7 @@
     "@tauri-apps/plugin-updater": "~2.9.0"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "~2.9.0",
+    "@tauri-apps/cli": "~2.10.1",
     "vite": "^6.4.3"
   }
 }

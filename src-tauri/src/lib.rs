@@ -2,6 +2,7 @@ use chrono::{Local, Timelike};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::BufReader;
+use std::io::Write as _;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -147,12 +148,34 @@ struct FloatingRevealInner {
 struct FloatingRevealState(Arc<Mutex<FloatingRevealInner>>);
 
 struct LockStateInner {
-    windows: Vec<String>,
-    args: Option<LockTaskArgs>,
-    active: bool,
     generation: u64,
+    session: Option<LockSession>,
+    building_secondary: bool,
+    secondary_failures: HashMap<MonitorGeometry, u8>,
 }
 struct LockState(Mutex<LockStateInner>);
+
+const LOCK_HEARTBEAT_TIMEOUT: Duration = Duration::from_secs(30);
+
+struct LockSession {
+    windows: Vec<WebviewWindow>,
+    task_ids: Vec<String>,
+    deadline: LockDeadline,
+    expired: bool,
+    restore_main: bool,
+    restore_floating: bool,
+}
+
+struct LockDeadline {
+    heartbeat: Instant,
+    auto_unlock: Option<Instant>,
+}
+
+impl LockDeadline {
+    fn has_expired(&self, now: Instant) -> bool {
+        now >= self.heartbeat || self.auto_unlock.is_some_and(|deadline| now >= deadline)
+    }
+}
 
 type MonitorGeometry = (i32, i32, u32, u32);
 
@@ -163,16 +186,6 @@ fn monitor_geometry(monitor: &tauri::Monitor) -> MonitorGeometry {
         monitor.size().width,
         monitor.size().height,
     )
-}
-
-fn monitor_geometry_for_position(
-    monitors: &[tauri::Monitor],
-    position: tauri::PhysicalPosition<i32>,
-) -> Option<MonitorGeometry> {
-    monitors
-        .iter()
-        .find(|monitor| monitor.position().x == position.x && monitor.position().y == position.y)
-        .map(monitor_geometry)
 }
 
 struct PauseMenuState(Mutex<Option<MenuItem<tauri::Wry>>>);
@@ -536,6 +549,59 @@ mod tests {
     }
 
     #[test]
+    fn lock_session_expires_when_the_frontend_stops_responding() {
+        let start = Instant::now();
+        let deadline = LockDeadline {
+            heartbeat: start + LOCK_HEARTBEAT_TIMEOUT,
+            auto_unlock: None,
+        };
+
+        assert!(!deadline.has_expired(start + Duration::from_secs(29)));
+        assert!(deadline.has_expired(start + LOCK_HEARTBEAT_TIMEOUT));
+    }
+
+    #[test]
+    fn heartbeats_only_extend_a_manual_lock_past_the_countdown() {
+        let start = Instant::now();
+        let auto_unlock_deadline = start + Duration::from_secs(50);
+        let mut deadline = LockDeadline {
+            heartbeat: auto_unlock_deadline + Duration::from_secs(25),
+            auto_unlock: Some(auto_unlock_deadline),
+        };
+
+        assert!(deadline.has_expired(auto_unlock_deadline));
+        deadline.auto_unlock = None;
+        assert!(!deadline.has_expired(auto_unlock_deadline));
+    }
+
+    #[test]
+    fn expired_lock_resumes_other_timers_and_rearms_the_triggering_task() {
+        let start = Instant::now();
+        let now = start + LOCK_HEARTBEAT_TIMEOUT;
+        let mut state = TimerState::new();
+        state.lock_screen_start = Some(start);
+        state.lock_screen_active = true;
+        let mut triggered = interval_timer(20, start - Duration::from_secs(1200));
+        triggered.triggered = true;
+        state.tasks.insert("sit".into(), triggered);
+        let eye_reset = start - Duration::from_secs(10);
+        state
+            .tasks
+            .insert("eye".into(), interval_timer(20, eye_reset));
+
+        recover_lock_timers(&mut state, &["sit".into()], now);
+
+        assert!(!state.lock_screen_active);
+        assert!(state.lock_screen_start.is_none());
+        assert!(!state.tasks["sit"].triggered);
+        assert_eq!(state.tasks["sit"].reset_time, now);
+        assert_eq!(
+            state.tasks["eye"].reset_time,
+            eye_reset + LOCK_HEARTBEAT_TIMEOUT
+        );
+    }
+
+    #[test]
     fn pending_triggers_are_deduplicated_and_acknowledged_by_task() {
         let mut state = TimerState::new();
         let sit_payload = TaskTriggeredPayload {
@@ -669,6 +735,7 @@ struct LockTaskArgs {
     title: String,
     desc: String,
     duration: i32,
+    ends_at: i64,
     icon: String,
     // Slave context
     strict_mode: bool,
@@ -1020,11 +1087,14 @@ fn timer_resume_task(task_id: String) {
 #[tauri::command]
 fn timer_reset_task(task_id: String) {
     let mut state = get_timer_state().lock().unwrap();
-    let now = Instant::now();
+    reset_task_timer(&mut state, &task_id, Instant::now());
+}
+
+fn reset_task_timer(state: &mut TimerState, task_id: &str, now: Instant) {
     let reset_during_lock = state.lock_screen_active;
     let should_freeze =
         state.paused || state.system_locked || state.lock_screen_active || state.is_idle;
-    if let Some(timer) = state.tasks.get_mut(&task_id) {
+    if let Some(timer) = state.tasks.get_mut(task_id) {
         timer.reset_time = now;
         timer.reset_during_lock = reset_during_lock;
         timer.triggered = false;
@@ -1040,7 +1110,7 @@ fn timer_reset_task(task_id: String) {
             clear_timer_freeze(timer);
         }
     }
-    clear_pending_trigger(&mut state, &task_id);
+    clear_pending_trigger(state, task_id);
 }
 
 #[tauri::command]
@@ -1248,25 +1318,29 @@ fn compensate_lock_screen_timers(
     }
 }
 
-#[tauri::command]
-fn timer_set_lock_screen_active(active: bool) {
-    let mut state = get_timer_state().lock().unwrap();
-    if active && !state.lock_screen_active {
-        // 刚进入锁屏模式，记录开始时间
-        let now = Instant::now();
-        freeze_active_timers(&mut state, now);
-        state.lock_screen_active = true;
-        state.lock_screen_start = Some(now);
-    } else if !active && state.lock_screen_active {
-        // 退出锁屏模式，补偿锁屏期间的时间
+fn resume_after_lock_screen(state: &mut TimerState, now: Instant) {
+    if let Some(lock_start) = state.lock_screen_start.take() {
         let keep_frozen = state.paused || state.system_locked || state.is_idle;
-        if let Some(lock_start) = state.lock_screen_start {
-            let lock_duration = lock_start.elapsed();
-            compensate_lock_screen_timers(&mut state, lock_duration, keep_frozen);
-        }
-        state.lock_screen_active = false;
-        state.lock_screen_start = None;
+        compensate_lock_screen_timers(
+            state,
+            now.saturating_duration_since(lock_start),
+            keep_frozen,
+        );
     }
+    state.lock_screen_active = false;
+}
+
+fn recover_lock_timers(state: &mut TimerState, task_ids: &[String], now: Instant) {
+    for task_id in task_ids {
+        if state
+            .tasks
+            .get(task_id)
+            .is_some_and(|timer| timer.triggered)
+        {
+            reset_task_timer(state, task_id, now);
+        }
+    }
+    resume_after_lock_screen(state, now);
 }
 
 #[cfg(target_os = "windows")]
@@ -1693,170 +1767,54 @@ struct IdleStatus {
     idle_start_timestamp: Option<i64>, // 空闲开始时间戳
 }
 
-fn enforce_main_lock_window(window: &WebviewWindow) {
-    if !window.is_visible().unwrap_or(false) {
-        let _ = window.show();
-    }
-    let _ = window.unminimize();
-    if !window.is_focused().unwrap_or(false) {
-        let _ = window.set_focus();
-    }
-    let _ = window.set_always_on_top(true);
-
-    #[cfg(target_os = "linux")]
-    {
-        let _ = window.set_focus();
-        let _ = window.set_always_on_top(true);
-    }
-}
-
-fn enforce_lock_slave_window(window: &WebviewWindow) {
-    if !window.is_visible().unwrap_or(false) {
-        let _ = window.show();
-    }
-    if !window.is_focused().unwrap_or(false) {
-        let _ = window.set_focus();
-    }
-    let _ = window.set_always_on_top(true);
-
-    #[cfg(target_os = "linux")]
-    {
-        let _ = window.set_fullscreen(true);
-        let _ = window.set_focus();
-        let _ = window.set_always_on_top(true);
-    }
-}
-
-fn enforce_main_lock_focus(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.show();
-        let _ = window.set_always_on_top(true);
-        let _ = window.set_focus();
-    }
-}
-
-fn run_lock_watchdog_on_main_thread(app: &AppHandle, heal_windows: bool) {
-    let is_locked = get_timer_state().lock().unwrap().lock_screen_active;
-    if !is_locked {
-        return;
-    }
-
-    if let Some(window) = app.get_webview_window("main") {
-        enforce_main_lock_window(&window);
-    }
-
-    let (windows, args, generation, active) = {
-        let lock_state = app.state::<LockState>();
-        let guard = lock_state.0.lock().unwrap();
-        (
-            guard.windows.clone(),
-            guard.args.clone(),
-            guard.generation,
-            guard.active,
-        )
-    };
-
-    if !active {
-        return;
-    }
-
-    for label in &windows {
-        if let Some(window) = app.get_webview_window(label) {
-            enforce_lock_slave_window(&window);
-        }
-    }
-
-    if !heal_windows {
-        return;
-    }
-
-    let Ok(monitors) = app.available_monitors() else {
-        return;
-    };
-
-    let mut covered_geometries: HashSet<MonitorGeometry> = HashSet::new();
-
-    if let Some(main_win) = app.get_webview_window("main") {
-        if let Ok(pos) = main_win.outer_position() {
-            if let Some(geometry) = monitor_geometry_for_position(&monitors, pos) {
-                covered_geometries.insert(geometry);
-            }
-        }
-    }
-
-    let mut retained_windows = Vec::new();
-    for label in &windows {
-        if let Some(slave) = app.get_webview_window(label) {
-            if let Ok(pos) = slave.outer_position() {
-                if let Some(geometry) = monitor_geometry_for_position(&monitors, pos) {
-                    if covered_geometries.insert(geometry) {
-                        retained_windows.push(label.clone());
-                    } else {
-                        let _ = slave.close();
-                    }
-                } else {
-                    let _ = slave.close();
-                }
-            } else {
-                let _ = slave.close();
-            }
-        }
-    }
-
-    let mut seen_geometries: HashSet<MonitorGeometry> = HashSet::new();
-    for (i, monitor) in monitors.iter().enumerate() {
-        let geometry = monitor_geometry(monitor);
-        if !seen_geometries.insert(geometry) {
-            continue;
-        }
-
-        if covered_geometries.contains(&geometry) {
-            continue;
-        }
-
-        let label = format!("lock-slave-{}", i);
-        if let Some(win) = app.get_webview_window(&label) {
-            let _ = win.set_position(*monitor.position());
-            let _ = win.set_size(tauri::Size::Physical(*monitor.size()));
-            let _ = win.set_fullscreen(true);
-            if !retained_windows.contains(&label) {
-                retained_windows.push(label);
-            }
-            covered_geometries.insert(geometry);
-        } else if let Some(new_label) = create_slave_window(app, monitor, args.as_ref(), i) {
-            retained_windows.push(new_label);
-            covered_geometries.insert(geometry);
-        }
-    }
-
+fn watch_lock_mode(app: &AppHandle, pending: &Arc<AtomicBool>, enforce_windows: bool) {
     let lock_state = app.state::<LockState>();
-    let mut guard = lock_state.0.lock().unwrap();
-    if guard.active && guard.generation == generation {
-        guard.windows = retained_windows;
-    }
-}
+    let expired_generation = {
+        let mut lock = lock_state.0.lock().unwrap();
+        let Some(session) = lock.session.as_mut() else {
+            return;
+        };
+        if session.expired {
+            return;
+        }
+        let now = Instant::now();
+        if session.deadline.has_expired(now) {
+            session.expired = true;
+            recover_lock_timers(
+                &mut get_timer_state().lock().unwrap(),
+                &session.task_ids,
+                now,
+            );
+            Some(lock.generation)
+        } else {
+            None
+        }
+    };
 
-fn schedule_lock_watchdog_on_main_thread(
-    app: &AppHandle,
-    heal_windows: bool,
-    pending: &Arc<AtomicBool>,
-    heal_requested: &Arc<AtomicBool>,
-) {
-    if heal_windows {
-        heal_requested.store(true, Ordering::SeqCst);
+    if let Some(generation) = expired_generation {
+        log_lock_error(format_args!("lock session {generation} expired"));
+        let app_for_main = app.clone();
+        if let Err(error) = app.run_on_main_thread(move || {
+            if finish_lock_mode(&app_for_main, generation) {
+                let _ = app_for_main.emit_to("main", "lock-session-expired", generation);
+            }
+        }) {
+            log_lock_error(format_args!(
+                "could not queue recovery for session {generation}: {error}"
+            ));
+        }
+        return;
     }
 
-    if pending.swap(true, Ordering::SeqCst) {
+    if !enforce_windows || pending.swap(true, Ordering::SeqCst) {
         return;
     }
 
     let app_for_main = app.clone();
     let pending_for_main = Arc::clone(pending);
-    let heal_requested_for_main = Arc::clone(heal_requested);
     if app
         .run_on_main_thread(move || {
-            let should_heal_windows = heal_requested_for_main.swap(false, Ordering::SeqCst);
-            run_lock_watchdog_on_main_thread(&app_for_main, should_heal_windows);
+            enforce_lock_windows(&app_for_main);
             pending_for_main.store(false, Ordering::SeqCst);
         })
         .is_err()
@@ -1865,10 +1823,50 @@ fn schedule_lock_watchdog_on_main_thread(
     }
 }
 
+fn enforce_lock_windows(app: &AppHandle) {
+    let windows = {
+        let state = app.state::<LockState>();
+        let lock = state.0.lock().unwrap();
+        let Some(session) = lock.session.as_ref() else {
+            return;
+        };
+        if session.expired {
+            return;
+        }
+        session.windows.clone()
+    };
+
+    for window in windows {
+        if matches!(window.is_visible(), Ok(false)) {
+            let _ = window.show();
+        }
+        #[cfg(target_os = "linux")]
+        {
+            let _ = window.set_fullscreen(true);
+            let _ = window.set_always_on_top(true);
+        }
+    }
+
+    if let Some(main) = app.get_webview_window("main") {
+        if matches!(main.is_minimized(), Ok(true)) {
+            let _ = main.unminimize();
+        }
+        if matches!(main.is_visible(), Ok(false)) {
+            let _ = main.show();
+        }
+        if matches!(main.is_focused(), Ok(false)) {
+            let _ = main.set_focus();
+        }
+        #[cfg(target_os = "linux")]
+        let _ = main.set_always_on_top(true);
+    }
+}
+
 fn start_timer_thread(app_handle: AppHandle) {
     thread::spawn(move || {
         let lock_watchdog_pending = Arc::new(AtomicBool::new(false));
-        let lock_watchdog_heal_requested = Arc::new(AtomicBool::new(false));
+        #[cfg(not(target_os = "linux"))]
+        let mut last_lock_enforcement = Instant::now();
 
         // Linux uses shorter interval for better lock screen enforcement
         #[cfg(target_os = "linux")]
@@ -1893,17 +1891,17 @@ fn start_timer_thread(app_handle: AppHandle) {
             #[cfg(not(target_os = "linux"))]
             let should_run_timer_logic = true;
 
-            // Always check lock screen watchdog on Linux (every 200ms)
-            // On other platforms, check every 1 second
-            let is_locked = get_timer_state().lock().unwrap().lock_screen_active;
-            if is_locked {
-                schedule_lock_watchdog_on_main_thread(
-                    &app_handle,
-                    should_run_timer_logic,
-                    &lock_watchdog_pending,
-                    &lock_watchdog_heal_requested,
-                );
-            }
+            #[cfg(target_os = "linux")]
+            let enforce_lock_windows = true;
+            #[cfg(not(target_os = "linux"))]
+            let enforce_lock_windows = if last_lock_enforcement.elapsed() >= Duration::from_secs(5)
+            {
+                last_lock_enforcement = Instant::now();
+                true
+            } else {
+                false
+            };
+            watch_lock_mode(&app_handle, &lock_watchdog_pending, enforce_lock_windows);
 
             // Reset counter and run timer logic
             #[cfg(target_os = "linux")]
@@ -2232,11 +2230,6 @@ fn hide_main_window(window: tauri::Window) {
     let _ = window.hide();
 }
 
-#[tauri::command]
-fn is_main_window_visible(window: tauri::Window) -> bool {
-    window.is_visible().unwrap_or(false)
-}
-
 fn ensure_floating_window(
     app: &AppHandle,
     visible_on_create: bool,
@@ -2508,121 +2501,212 @@ fn update_tray_language(app: AppHandle, lang_state: State<LanguageState>, langua
     }
 }
 
-fn create_slave_window(
-    app: &AppHandle,
-    monitor: &tauri::Monitor,
-    task: Option<&LockTaskArgs>,
-    index: usize,
-) -> Option<String> {
-    let label = format!("lock-slave-{}", index);
-
-    let mut url_str = String::from("index.html?mode=lock_slave");
-    if let Some(t) = task {
-        let encoded: String = form_urlencoded::Serializer::new(String::new())
-            .append_pair("title", &t.title)
-            .append_pair("desc", &t.desc)
-            .append_pair("duration", &t.duration.to_string())
-            .append_pair("icon", &t.icon)
-            .append_pair("strict_mode", &t.strict_mode.to_string())
-            .append_pair("allow_strict_snooze", &t.allow_strict_snooze.to_string())
-            .append_pair("max_snooze_count", &t.max_snooze_count.to_string())
-            .append_pair("snooze_minutes", &t.snooze_minutes.to_string())
-            .append_pair("current_snooze_count", &t.current_snooze_count.to_string())
-            .append_pair("bg_image", &t.bg_image)
-            .finish();
-        url_str = format!("index.html?mode=lock_slave&{}", encoded);
+fn log_lock_error(message: std::fmt::Arguments<'_>) {
+    eprintln!("{message}");
+    let path = get_settings_path().with_file_name("lock-screen.log");
+    if let Some(directory) = path.parent() {
+        let _ = fs::create_dir_all(directory);
     }
-
-    if let Ok(slave) =
-        WebviewWindowBuilder::new(app, &label, WebviewUrl::App(PathBuf::from(url_str)))
-            .title("Lock Screen")
-            .always_on_top(true)
-            .closable(false)
-            .minimizable(false)
-            .decorations(false)
-            .resizable(false)
-            .skip_taskbar(true)
-            .visible(false)
-            .focused(true)
-            .build()
-    {
-        let _ = slave.set_position(*monitor.position());
-        let _ = slave.set_size(tauri::Size::Physical(*monitor.size()));
-        let _ = slave.show();
-        let _ = slave.set_focus();
-        let _ = slave.set_fullscreen(true);
-
-        // Additional focus and z-order enforcement for Linux
-        #[cfg(target_os = "linux")]
-        {
-            // Request focus again after fullscreen
-            let _ = slave.set_focus();
-            // On Linux, we may need to ensure the window is always on top multiple times
-            let _ = slave.set_always_on_top(true);
-        }
-
-        Some(label)
-    } else {
-        None
+    if let Ok(mut file) = fs::OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(file, "{} {message}", Local::now().to_rfc3339());
     }
 }
 
-fn start_lock_focus_watch(app: tauri::AppHandle, generation: u64) {
-    let focus_pending = Arc::new(AtomicBool::new(false));
+fn destroy_lock_window(window: &WebviewWindow) {
+    let _ = window.hide();
+    if let Err(error) = window.destroy() {
+        log_lock_error(format_args!(
+            "could not destroy {}: {error}",
+            window.label()
+        ));
+    }
+}
 
-    thread::spawn(move || loop {
-        thread::sleep(Duration::from_millis(650));
+fn create_secondary_lock_window(
+    app: &AppHandle,
+    monitor: &tauri::Monitor,
+    task: &LockTaskArgs,
+    label: &str,
+) -> tauri::Result<WebviewWindow> {
+    let query = form_urlencoded::Serializer::new(String::new())
+        .append_pair("title", &task.title)
+        .append_pair("desc", &task.desc)
+        .append_pair("duration", &task.duration.to_string())
+        .append_pair("ends_at", &task.ends_at.to_string())
+        .append_pair("icon", &task.icon)
+        .append_pair("strict_mode", &task.strict_mode.to_string())
+        .append_pair("allow_strict_snooze", &task.allow_strict_snooze.to_string())
+        .append_pair("max_snooze_count", &task.max_snooze_count.to_string())
+        .append_pair("snooze_minutes", &task.snooze_minutes.to_string())
+        .append_pair(
+            "current_snooze_count",
+            &task.current_snooze_count.to_string(),
+        )
+        .append_pair("bg_image", &task.bg_image)
+        .finish();
+    let url = WebviewUrl::App(PathBuf::from(format!("index.html?mode=lock_slave&{query}")));
+    let window = WebviewWindowBuilder::new(app, label, url)
+        .title("Lock Screen")
+        .always_on_top(true)
+        .closable(false)
+        .minimizable(false)
+        .decorations(false)
+        .resizable(false)
+        .skip_taskbar(true)
+        .visible(false)
+        .focused(false)
+        .build()?;
 
-        let should_continue = {
-            let state = app.state::<LockState>();
-            let guard = state.0.lock().unwrap();
-            guard.active && guard.generation == generation
-        };
+    let configure = || -> tauri::Result<()> {
+        // Wry can return a handle before it has created the native window and WebView.
+        window.inner_size()?;
+        window.set_position(*monitor.position())?;
+        window.set_size(*monitor.size())?;
+        window.set_fullscreen(true)
+    };
 
-        if !should_continue {
-            return;
-        }
+    if let Err(error) = configure() {
+        destroy_lock_window(&window);
+        return Err(error);
+    }
 
-        if focus_pending.swap(true, Ordering::SeqCst) {
-            continue;
-        }
+    Ok(window)
+}
 
-        let app_for_main = app.clone();
-        let pending_for_main = Arc::clone(&focus_pending);
-        if app
-            .run_on_main_thread(move || {
-                let should_continue = {
-                    let state = app_for_main.state::<LockState>();
-                    let guard = state.0.lock().unwrap();
-                    guard.active && guard.generation == generation
-                };
-
-                if should_continue {
-                    enforce_main_lock_focus(&app_for_main);
-                }
-
-                pending_for_main.store(false, Ordering::SeqCst);
-            })
-            .is_err()
+fn open_secondary_lock_windows(
+    app: AppHandle,
+    generation: u64,
+    monitors: Vec<tauri::Monitor>,
+    task: LockTaskArgs,
+) {
+    const MAX_FAILURES: u8 = 3;
+    let state = app.state::<LockState>();
+    for (index, monitor) in monitors.iter().enumerate() {
+        let geometry = monitor_geometry(monitor);
         {
-            focus_pending.store(false, Ordering::SeqCst);
-            return;
+            let lock = state.0.lock().unwrap();
+            if lock.generation != generation
+                || lock.session.as_ref().is_none_or(|session| session.expired)
+            {
+                break;
+            }
+            if lock.secondary_failures.get(&geometry).copied().unwrap_or(0) >= MAX_FAILURES {
+                continue;
+            }
         }
-    });
+
+        let label = format!("lock-slave-{generation}-{index}");
+        match create_secondary_lock_window(&app, monitor, &task, &label) {
+            Ok(window) => {
+                {
+                    let mut lock = state.0.lock().unwrap();
+                    lock.secondary_failures.remove(&geometry);
+                    if lock.generation == generation {
+                        if let Some(session) =
+                            lock.session.as_mut().filter(|session| !session.expired)
+                        {
+                            session.windows.push(window.clone());
+                            drop(lock);
+                            let app_for_main = app.clone();
+                            let _ = app.run_on_main_thread(move || {
+                                let active = {
+                                    let state = app_for_main.state::<LockState>();
+                                    let lock = state.0.lock().unwrap();
+                                    lock.generation == generation
+                                        && lock
+                                            .session
+                                            .as_ref()
+                                            .is_some_and(|session| !session.expired)
+                                };
+                                if active {
+                                    if let Err(error) = window.show() {
+                                        log_lock_error(format_args!(
+                                            "could not show {}: {error}",
+                                            window.label()
+                                        ));
+                                    }
+                                }
+                            });
+                            continue;
+                        }
+                    }
+                }
+                destroy_lock_window(&window);
+            }
+            Err(error) => {
+                let failures = {
+                    let mut lock = state.0.lock().unwrap();
+                    let failures = lock.secondary_failures.entry(geometry).or_default();
+                    *failures += 1;
+                    *failures
+                };
+                log_lock_error(format_args!(
+                    "could not open {label} on {geometry:?} ({failures}/{MAX_FAILURES}): {error}"
+                ));
+            }
+        }
+    }
+    state.0.lock().unwrap().building_secondary = false;
 }
 
 #[tauri::command]
-async fn enter_lock_mode(
-    app: tauri::AppHandle,
-    state: State<'_, LockState>,
-    task: Option<LockTaskArgs>,
-) -> Result<(), String> {
+fn enter_lock_mode(
+    app: AppHandle,
+    state: State<LockState>,
+    task: LockTaskArgs,
+    task_ids: Vec<String>,
+    auto_unlock: bool,
+    restore_floating: bool,
+) -> Result<u64, String> {
     let window = app
         .get_webview_window("main")
         .ok_or_else(|| "main window not found".to_string())?;
+    let restore_main = window.is_visible().unwrap_or(false);
+    let current_monitor = window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| window.primary_monitor().ok().flatten());
+    let mut seen = HashSet::new();
+    seen.extend(current_monitor.as_ref().map(monitor_geometry));
+    let monitors: Vec<_> = window
+        .available_monitors()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|monitor| seen.insert(monitor_geometry(monitor)))
+        .collect();
 
-    if let Some(floating_window) = app.get_webview_window("floating-window") {
-        let _ = floating_window.hide();
+    let now = Instant::now();
+    let (generation, start_secondary) = {
+        let mut lock = state.0.lock().unwrap();
+        if lock.session.is_some() {
+            return Err("another lock session is active".into());
+        }
+        lock.generation += 1;
+        lock.session = Some(LockSession {
+            windows: Vec::new(),
+            task_ids,
+            deadline: LockDeadline {
+                heartbeat: now + LOCK_HEARTBEAT_TIMEOUT,
+                auto_unlock: auto_unlock.then(|| {
+                    now + Duration::from_secs(task.duration.max(1) as u64) + LOCK_HEARTBEAT_TIMEOUT
+                }),
+            },
+            expired: false,
+            restore_main,
+            restore_floating,
+        });
+        let mut timers = get_timer_state().lock().unwrap();
+        freeze_active_timers(&mut timers, now);
+        timers.lock_screen_active = true;
+        timers.lock_screen_start = Some(now);
+        let start_secondary = !monitors.is_empty() && !lock.building_secondary;
+        lock.building_secondary |= start_secondary;
+        (lock.generation, start_secondary)
+    };
+
+    if let Some(floating) = app.get_webview_window("floating-window") {
+        let _ = floating.hide();
     }
 
     let _ = window.unminimize();
@@ -2633,92 +2717,73 @@ async fn enter_lock_mode(
     let _ = window.set_minimizable(false);
     let _ = window.set_focus();
 
-    let monitors = window.available_monitors().unwrap_or_default();
-    let current_monitor = window.current_monitor().unwrap_or(None);
-
-    let mut created_windows = Vec::new();
-    let mut seen_geometries: HashSet<MonitorGeometry> = HashSet::new();
-    let current_geometry = current_monitor.as_ref().map(monitor_geometry).or_else(|| {
-        window
-            .outer_position()
-            .ok()
-            .and_then(|position| monitor_geometry_for_position(&monitors, position))
-    });
-
-    for (i, m) in monitors.iter().enumerate() {
-        let geometry = monitor_geometry(m);
-        if !seen_geometries.insert(geometry) {
-            continue;
-        }
-
-        if current_geometry == Some(geometry) {
-            continue;
-        }
-
-        if let Some(label) = create_slave_window(&app, m, task.as_ref(), i) {
-            created_windows.push(label);
-        }
+    if start_secondary {
+        // WebView2 creation must be dispatched from outside the UI thread and IPC handler.
+        thread::spawn(move || open_secondary_lock_windows(app, generation, monitors, task));
     }
 
-    // Additional focus enforcement for Linux after all windows are created
-    #[cfg(target_os = "linux")]
-    {
-        // Re-focus all slave windows to ensure they stay on top
-        for label in created_windows.iter() {
-            if let Some(w) = app.get_webview_window(label) {
-                let _ = w.set_focus();
-                let _ = w.set_always_on_top(true);
-            }
-        }
-        // Re-focus main window
-        let _ = window.set_focus();
-        let _ = window.set_always_on_top(true);
-    }
-
-    let mut state_guard = state.0.lock().unwrap();
-    state_guard.windows.extend(created_windows);
-    state_guard.args = task;
-    state_guard.active = true;
-    state_guard.generation = state_guard.generation.wrapping_add(1);
-    let generation = state_guard.generation;
-    drop(state_guard);
-
-    start_lock_focus_watch(app.clone(), generation);
-
-    Ok(())
+    Ok(generation)
 }
 
 #[tauri::command]
-fn exit_lock_mode(app: tauri::AppHandle, state: State<LockState>, restore_visible: Option<bool>) {
-    let restore_visible = restore_visible.unwrap_or(false);
-    let window = app.get_webview_window("main");
+fn lock_screen_heartbeat(state: State<LockState>, generation: u64) -> bool {
+    let mut lock = state.0.lock().unwrap();
+    if lock.generation != generation {
+        return false;
+    }
+    let now = Instant::now();
+    let Some(session) = lock.session.as_mut() else {
+        return false;
+    };
+    if !session.expired && !session.deadline.has_expired(now) {
+        session.deadline.heartbeat = now + LOCK_HEARTBEAT_TIMEOUT;
+    }
+    true
+}
 
-    if let Some(window) = window {
-        if !restore_visible {
+#[tauri::command]
+fn exit_lock_mode(app: AppHandle, generation: u64) {
+    finish_lock_mode(&app, generation);
+}
+
+fn finish_lock_mode(app: &AppHandle, generation: u64) -> bool {
+    let state = app.state::<LockState>();
+    let session = {
+        let mut lock = state.0.lock().unwrap();
+        if lock.generation != generation {
+            return false;
+        }
+        let Some(session) = lock.session.take() else {
+            return false;
+        };
+        resume_after_lock_screen(&mut get_timer_state().lock().unwrap(), Instant::now());
+        session
+    };
+    for window in session.windows {
+        destroy_lock_window(&window);
+    }
+
+    if let Some(window) = app.get_webview_window("main") {
+        if !session.restore_main {
             let _ = window.hide();
         }
-
         let _ = window.set_fullscreen(false);
         let _ = window.set_always_on_top(false);
         let _ = window.set_closable(true);
         let _ = window.set_minimizable(true);
 
-        if restore_visible {
+        if session.restore_main {
             let _ = window.show();
             let _ = window.set_focus();
         }
     }
 
-    let mut state_guard = state.0.lock().unwrap();
-    state_guard.active = false;
-    state_guard.generation = state_guard.generation.wrapping_add(1);
-    for label in state_guard.windows.iter() {
-        if let Some(w) = app.get_webview_window(label) {
-            let _ = w.close();
+    if session.restore_floating && *app.state::<FloatingState>().0.lock().unwrap() {
+        if let Some(window) = app.get_webview_window("floating-window") {
+            let _ = window.show();
         }
     }
-    state_guard.windows.clear();
-    state_guard.args = None;
+    true
 }
 
 pub fn run() {
@@ -2741,7 +2806,6 @@ pub fn run() {
             show_notification,
             show_main_window,
             hide_main_window,
-            is_main_window_visible,
             show_floating_window,
             hide_floating_window,
             start_floating_reveal_watch,
@@ -2767,7 +2831,7 @@ pub fn run() {
             peek_triggered_tasks,
             ack_triggered_task,
             timer_set_system_locked,
-            timer_set_lock_screen_active,
+            lock_screen_heartbeat,
             set_idle_threshold,
             get_idle_threshold,
         ])
@@ -2780,10 +2844,10 @@ pub fn run() {
             },
         ))))
         .manage(LockState(Mutex::new(LockStateInner {
-            windows: Vec::new(),
-            args: None,
-            active: false,
             generation: 0,
+            session: None,
+            building_secondary: false,
+            secondary_failures: HashMap::new(),
         })))
         .manage(PauseMenuState(Mutex::new(None)))
         .manage(LanguageState(Mutex::new("zh-CN".to_string())))
@@ -2872,9 +2936,6 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
-                // If the window is a lock slave, just close it (don't prevent close)
-                // The label check: main window has label "main" (default).
-                // Slave windows have "lock-slave-X".
                 if window.label() == "main" {
                     api.prevent_close();
                     let _ = window.hide();

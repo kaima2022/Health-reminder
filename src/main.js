@@ -111,8 +111,6 @@ let notificationMessage = null;
 let showIdleResetBanner = false;  // 显示空闲重置通知横幅
 let notificationPermissionGranted = false;
 let startedSilent = false;
-let mainWindowVisibleBeforeLock = true;
-let floatingWindowVisibleBeforeLock = false;
 let floatingCountdownNotified = false;
 let isLockSlaveWindow = false;
 let floatingTaskMenuOpen = false;
@@ -1607,6 +1605,7 @@ async function init() {
     };
     const parsedDuration = Number.parseInt(urlParams.get('duration') || '10', 10);
     const duration = Number.isFinite(parsedDuration) && parsedDuration >= 1 ? parsedDuration : 10;
+    const endsAt = Number(urlParams.get('ends_at')) || Date.now() + duration * 1000;
 
     // Parse slave settings
     settings.lockDuration = duration;
@@ -1623,7 +1622,7 @@ async function init() {
 
     lockScreenState = {
       active: true,
-      remaining: duration,
+      remaining: Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)),
       task: task,
       strictMode: settings.strictMode,
       allowStrictSnooze: settings.allowStrictSnooze,
@@ -1641,7 +1640,7 @@ async function init() {
     }, 0);
 
     const lockInterval = setInterval(() => {
-      lockScreenState.remaining--;
+      lockScreenState.remaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
       updateLockScreenTimer();
       if (lockScreenState.remaining <= 0) {
         clearInterval(lockInterval);
@@ -1738,6 +1737,12 @@ async function init() {
       updateLiveValues();
     } else {
       updateTrayTooltip();
+    }
+  });
+
+  await listen('lock-session-expired', (event) => {
+    if (lockScreenState.active && lockScreenState.generation === event.payload) {
+      finishLockScreenUI(lockScreenState);
     }
   });
 
@@ -1989,7 +1994,7 @@ function applyTheme(theme) {
 // tick 函数已移至 Rust 后端，不再需要前端定时器
 
 async function triggerNotification(task) {
-  await playReminderSound();
+  playReminderSound().catch(console.error);
   
   // 计算合并的任务
   let mergedTasks = [task];
@@ -2014,8 +2019,6 @@ async function triggerNotification(task) {
   
   notifySystem(displayTitle, getTaskDisplayDesc(task), { showToast: false }).catch(console.error);
 
-  renderFullUI();
-  await new Promise(resolve => setTimeout(resolve, 0));
   await startLockScreen(task, mergedTasks);
 }
 
@@ -2023,35 +2026,12 @@ async function startLockScreen(task, mergedTasks = []) {
   if (document.activeElement && typeof document.activeElement.blur === 'function') {
     document.activeElement.blur();
   }
-  const pauseMediaPromise = settings.lockMediaMode === 'none'
-    ? Promise.resolve(false)
-    : invoke('pause_playing_media_sessions', { mode: settings.lockMediaMode }).catch(console.error);
-  await Promise.race([
-    pauseMediaPromise,
-    new Promise(resolve => setTimeout(resolve, 800)),
-  ]);
-  try {
-    invoke('timer_set_lock_screen_active', { active: true }).catch(console.error);
-  } catch (e) {
-    console.error(e);
-  }
-  mainWindowVisibleBeforeLock = true;
-  // 通知后端锁屏模式激活
-  invoke('timer_set_lock_screen_active', { active: true }).catch(console.error);
-  invoke('is_main_window_visible')
-    .then(visible => {
-      mainWindowVisibleBeforeLock = visible;
-    })
-    .catch(() => {
-      mainWindowVisibleBeforeLock = true;
-    });
-  floatingWindowVisibleBeforeLock = settings.floatingWindowEnabled;
-  // 使用任务级别的锁屏时长，如果没有则使用全局设置
   const lockDuration = getTaskLockDuration(task);
   const mergedIds = mergedTasks.length > 0 ? mergedTasks.map(t => t.id) : [task.id];
-
-  lockScreenState = {
+  const autoUnlock = !!settings.autoUnlock;
+  const session = {
     active: true,
+    generation: null,
     remaining: lockDuration,
     task: { ...task },
     strictMode: !!settings.lockScreenEnabled,
@@ -2060,17 +2040,31 @@ async function startLockScreen(task, mergedTasks = []) {
     unlockProgress: 0,
     unlockTimer: null,
     waitingConfirm: false,
+    countdownTimer: null,
+    heartbeatTimer: null,
   };
+  lockScreenState = session;
   lockScreenEnding = false;
 
-  renderFullUI();
-
+  const pauseMediaPromise = settings.lockMediaMode === 'none'
+    ? Promise.resolve(false)
+    : invoke('pause_playing_media_sessions', { mode: settings.lockMediaMode }).catch(console.error);
+  await Promise.race([
+    pauseMediaPromise,
+    new Promise(resolve => setTimeout(resolve, 800)),
+  ]);
+  const endsAt = Date.now() + lockDuration * 1000;
   try {
-    await invoke('enter_lock_mode', {
+    renderFullUI();
+    session.generation = await invoke('enter_lock_mode', {
+      taskIds: mergedIds,
+      autoUnlock,
+      restoreFloating: !!settings.floatingWindowEnabled,
       task: {
         title: getMergedDisplayTitle(mergedIds),
         desc: getMergedDisplayDesc(mergedIds),
-        duration: parseInt(lockDuration),
+        duration: lockDuration,
+        ends_at: endsAt,
         icon: task.icon,
         strict_mode: !!settings.lockScreenEnabled,
         // Force-rest mode only removes emergency unlock; snooze behavior stays unchanged.
@@ -2082,22 +2076,33 @@ async function startLockScreen(task, mergedTasks = []) {
       }
     });
   } catch (e) {
-    console.error('Failed to enter lock mode', e);
+    finishLockScreenUI(session);
+    throw e;
   }
 
-  const lockInterval = setInterval(() => {
-    if (!lockScreenState.active) {
-      clearInterval(lockInterval);
-      return;
+  const sendHeartbeat = async () => {
+    if (!session.active) return;
+    try {
+      const active = await invoke('lock_screen_heartbeat', { generation: session.generation });
+      if (!active) {
+        finishLockScreenUI(session);
+        return;
+      }
+    } catch (e) {
+      console.error('Lock screen heartbeat failed', e);
     }
+    if (session.active) session.heartbeatTimer = setTimeout(sendHeartbeat, 5000);
+  };
+  session.heartbeatTimer = setTimeout(sendHeartbeat, 5000);
 
-    lockScreenState.remaining--;
+  session.countdownTimer = setInterval(() => {
+    session.remaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
     updateLockScreenTimer();
 
-    if (lockScreenState.remaining <= 0) {
-      clearInterval(lockInterval);
-      if (settings.autoUnlock) {
-        endLockScreen();
+    if (session.remaining === 0) {
+      clearInterval(session.countdownTimer);
+      if (autoUnlock) {
+        endLockScreen().catch(console.error);
       } else {
         showLockConfirm();
       }
@@ -2114,6 +2119,7 @@ async function snoozeTask(minutes) {
   const idsToSnooze = [];
   
   if (lockScreenState.active && lockScreenState.task) {
+    if (lockScreenState.generation === null || lockScreenEnding) return;
     if (lockScreenState.mergedTaskIds && lockScreenState.mergedTaskIds.length > 0) {
       idsToSnooze.push(...lockScreenState.mergedTaskIds);
     } else {
@@ -2148,11 +2154,10 @@ async function snoozeTask(minutes) {
 }
 
 async function endLockScreen(snoozed = false) {
-  if (!lockScreenState.active || lockScreenEnding) return;
+  const session = lockScreenState;
+  if (!session.active || session.generation == null || lockScreenEnding) return;
   lockScreenEnding = true;
   cancelUnlockPress();
-  const restoreMainWindow = mainWindowVisibleBeforeLock;
-  const restoreFloatingWindow = floatingWindowVisibleBeforeLock && settings.floatingWindowEnabled;
 
   try {
     try {
@@ -2174,24 +2179,26 @@ async function endLockScreen(snoozed = false) {
       console.error('Failed to reset lock screen tasks', e);
     }
 
-    await invoke('timer_set_lock_screen_active', { active: false }).catch(console.error);
-
-    try {
-      await invoke('exit_lock_mode', { restoreVisible: restoreMainWindow });
-      if (restoreFloatingWindow) {
-        invoke('show_floating_window').catch(console.error);
-      }
-    } catch (e) {
-      console.error('Failed to exit lock mode', e);
-    }
-
-    lockScreenState.active = false;
-    lockScreenState.waitingConfirm = false;
-    lockKeyboardConfirming = false;
-    processNextTask();
+    await invoke('exit_lock_mode', { generation: session.generation });
+    finishLockScreenUI(session);
+  } catch (error) {
+    console.error('Failed to exit lock mode', error);
   } finally {
-    lockScreenEnding = false;
+    if (lockScreenState === session) lockScreenEnding = false;
   }
+}
+
+function finishLockScreenUI(session) {
+  if (lockScreenState !== session || !session.active) return;
+  clearInterval(session.countdownTimer);
+  clearTimeout(session.heartbeatTimer);
+  cancelUnlockPress();
+  session.active = false;
+  session.waitingConfirm = false;
+  lockScreenEnding = false;
+  lockKeyboardConfirming = false;
+  taskQueue = taskQueue.filter(task => !session.mergedTaskIds.includes(task.id));
+  processNextTask();
 }
 
 function updateLockScreenTimer() {
@@ -2403,7 +2410,7 @@ function cancelUnlockPress(event) {
 function processNextTask() {
   if (taskQueue.length > 0 && !activePopup && !lockScreenState.active) {
     const nextTask = taskQueue.shift();
-    triggerNotification(nextTask);
+    triggerNotification(nextTask).catch(console.error);
   } else {
     renderFullUI();
   }
