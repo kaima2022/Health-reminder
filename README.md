@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="#下载与安装"><img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-334155?style=flat" alt="支持 Windows、macOS 和 Linux"></a>
-  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.9.3-1677de?style=flat" alt="版本 1.9.3"></a>
+  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.9.4-1677de?style=flat" alt="版本 1.9.4"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-087f72?style=flat" alt="MIT 许可证"></a>
 </p>
 
@@ -99,6 +99,10 @@ npm run tauri dev
 
 <details>
 <summary>版本记录</summary>
+
+### v1.9.4 (2026-12-21)
+
+- 悬浮窗贴边收起再展开后，现在能继续响应窗口移动，并保存调整后的宽度和字号。
 
 ### v1.9.3 (2026-12-21)
 - **多屏锁屏稳定性修复**（[#31](https://github.com/kaima2022/Health-reminder/issues/31)）：调整副屏 WebView2 的创建和销毁流程，降低连续锁屏后窗口残留、提醒停止及应用卡死的风险，并统一主副屏倒计时。

@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="#installation"><img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-334155?style=flat" alt="Windows, macOS and Linux"></a>
-  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.9.3-1677de?style=flat" alt="Version 1.9.3"></a>
+  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.9.4-1677de?style=flat" alt="Version 1.9.4"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-087f72?style=flat" alt="MIT license"></a>
 </p>
 
@@ -99,6 +99,10 @@ Use `npm run tauri build -- --no-bundle` to build the executable locally. Run `n
 
 <details>
 <summary>Version history</summary>
+
+### v1.9.4 (2026-12-21)
+
+- After the floating timer reappears at the screen edge, it now tracks window movement and saves changes to its width and text size.
 
 ### v1.9.3 (2026-12-21)
 - **Multi-monitor lock-screen stability** ([#31](https://github.com/kaima2022/Health-reminder/issues/31)): Reworked secondary-display WebView2 creation and cleanup to reduce the risk of leftover windows, stopped reminders, and application freezes after repeated lock cycles, and synchronized countdowns across displays.
