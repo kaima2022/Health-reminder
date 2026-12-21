@@ -7,7 +7,7 @@
   "architecture": {
     "64bit": {
       "url": "https://github.com/kaima2022/Health-reminder/releases/download/v1.9.3/health-reminder_1.9.3_x64-setup.exe",
-      "hash": "skip"
+      "hash": "61d8b39aa9130391dd2ba0a4d959316cd7b434e86c7a254897ab7dc15b57fdb3"
     }
   },
   "installer": {
