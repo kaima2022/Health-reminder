@@ -38,6 +38,16 @@ jobs:
       - name: Build frontend
         run: npm run build
 
+      - name: Install test browser
+        run: npx playwright install chromium --only-shell
+
+      - name: Test reminder windows
+        run: npm test
+
       - name: Check Tauri backend
         working-directory: src-tauri
-        run: cargo check
+        run: cargo check --locked
+
+      - name: Test reminder timers
+        working-directory: src-tauri
+        run: cargo test --locked

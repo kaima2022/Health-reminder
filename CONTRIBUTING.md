@@ -14,6 +14,7 @@ Thanks for helping improve Health Reminder. To keep maintenance predictable, ple
 Use the smallest test set that matches the change:
 
 - Frontend or UI changes: run `npm run build`.
+- Reminder window behavior: install the test browser once with `npx playwright install chromium --only-shell`, then run `npm test`.
 - Rust backend changes: run `cd src-tauri && cargo check`.
 - Scheduler, pause, idle, or lock-screen changes: run `cd src-tauri && cargo test`.
 - Release or updater changes: verify the generated release assets and `latest.json`.

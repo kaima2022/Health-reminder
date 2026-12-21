@@ -133,6 +133,7 @@ let domCache = null;
 let isUiSuspended = false;
 let lastTrayTooltipText = '';
 let lastTrayTooltipUpdateAt = 0;
+let settingsWrite = Promise.resolve();
 const TRAY_TOOLTIP_MIN_INTERVAL_MS = 5000;
 const FLOATING_THEMES = ['blue', 'green', 'teal', 'slate', 'transparent'];
 const FLOATING_THEME_PRESETS = {
@@ -1229,7 +1230,7 @@ function getFloatingTaskOptions() {
 async function selectFloatingTask(taskId) {
   settings.floatingSelectedTaskId = taskId;
   floatingTaskMenuOpen = false;
-  await saveSettings();
+  await emit('floating-settings-changed', { floatingSelectedTaskId: taskId }).catch(console.error);
   updateFloatingUI();
   await syncFloatingWindowGeometry(false);
 }
@@ -1597,6 +1598,7 @@ async function init() {
 
   if (urlParams.get('mode') === 'lock_slave') {
     isLockSlaveWindow = true;
+    setLocale(urlParams.get('language') || settings.language);
     const task = {
       title: urlParams.get('title') || '休息时间',
       desc: urlParams.get('desc') || '让眼睛休息一下',
@@ -1652,6 +1654,7 @@ async function init() {
 
   await loadSettings();
   applyTheme(settings.theme); // 确保在加载设置后立即应用主题
+  await listen('floating-settings-changed', event => applyFloatingChanges(event.payload));
   isPaused = await invoke('timer_is_paused').catch(() => false);
   startedSilent = await invoke('was_started_silent').catch(() => false);
 
@@ -1974,9 +1977,34 @@ async function loadSettings() {
   }
 }
 
-async function saveSettings() {
-  await invoke('save_settings', { settings: JSON.stringify(settings) });
-  emit('settings-updated', settings).catch(() => {});
+// Only the main window persists settings. A floating window can change its
+// size and selection, but its copy of all other preferences may be stale.
+function applyFloatingChanges(changes) {
+  const { floatingWindowWidth, floatingWindowFontScale, floatingSelectedTaskId } = changes;
+  if (Number.isFinite(floatingWindowWidth) && Number.isFinite(floatingWindowFontScale)) {
+    settings.floatingWindowWidth = floatingWindowWidth;
+    settings.floatingWindowFontScale = floatingWindowFontScale;
+    normalizeFloatingSettings();
+    document.getElementById('floatingWidthInput').value = settings.floatingWindowWidth;
+    document.getElementById('floatingWidthValue').textContent = settings.floatingWindowWidth + 'px';
+    document.getElementById('floatingFontScaleInput').value = settings.floatingWindowFontScale;
+    document.getElementById('floatingFontScaleValue').textContent = settings.floatingWindowFontScale + '%';
+  } else if (floatingSelectedTaskId === '' || settings.tasks.some(task => task.id === floatingSelectedTaskId)) {
+    settings.floatingSelectedTaskId = floatingSelectedTaskId;
+  } else {
+    return;
+  }
+  return saveSettings();
+}
+
+function saveSettings() {
+  const snapshot = JSON.stringify(settings);
+  const write = settingsWrite.then(async () => {
+    await invoke('save_settings', { settings: snapshot });
+    if (settingsWrite === write) await emit('settings-updated', settings);
+  }).catch(console.error);
+  settingsWrite = write;
+  return settingsWrite;
 }
 
 function saveStats() {
@@ -1991,43 +2019,27 @@ function applyTheme(theme) {
 }
 
 
-// tick 函数已移至 Rust 后端，不再需要前端定时器
+async function getNearbyTaskIds(triggerId) {
+  // A task can be paused from the floating window between countdown events.
+  const updates = await Promise.race([
+    invoke('get_countdowns'),
+    new Promise(resolve => setTimeout(() => resolve([]), 800)),
+  ]);
+  const eligible = new Set(updates
+    .filter(info => info.enabled && !info.task_paused && !info.snoozed && info.remaining <= settings.mergeThreshold)
+    .map(info => info.id));
+  return settings.tasks
+    .filter(task => task.enabled && task.id !== triggerId && eligible.has(task.id))
+    .map(task => task.id);
+}
 
 async function triggerNotification(task) {
   playReminderSound().catch(console.error);
-  
-  // 计算合并的任务
-  let mergedTasks = [task];
-  if (settings.enableMerge) {
-    settings.tasks.forEach(t => {
-      if (t.id !== task.id && t.enabled) {
-        const remaining = countdowns[t.id];
-        // 如果剩余时间小于阈值，且没有正在推迟（或者推迟了但也快到了，这里简单起见只看remaining）
-        // 注意：countdowns可能会有延迟，但通常是准的
-        if (remaining !== undefined && remaining <= settings.mergeThreshold) {
-          mergedTasks.push(t);
-        }
-      }
-    });
-  }
-
-  // 构建显示标题和描述
-  // 如果有合并任务，可以在这里修改标题或描述，或者保持原样
-  // 更新：现在使用合并的标题
-  const mergedTaskIds = mergedTasks.map(t => t.id);
-  const displayTitle = getMergedDisplayTitle(mergedTaskIds);
-  
-  notifySystem(displayTitle, getTaskDisplayDesc(task), { showToast: false }).catch(console.error);
-
-  await startLockScreen(task, mergedTasks);
-}
-
-async function startLockScreen(task, mergedTasks = []) {
   if (document.activeElement && typeof document.activeElement.blur === 'function') {
     document.activeElement.blur();
   }
   const lockDuration = getTaskLockDuration(task);
-  const mergedIds = mergedTasks.length > 0 ? mergedTasks.map(t => t.id) : [task.id];
+  const mergedIds = [task.id];
   const autoUnlock = !!settings.autoUnlock;
   const session = {
     active: true,
@@ -2053,6 +2065,15 @@ async function startLockScreen(task, mergedTasks = []) {
     pauseMediaPromise,
     new Promise(resolve => setTimeout(resolve, 800)),
   ]);
+  if (settings.enableMerge) {
+    const nearby = await getNearbyTaskIds(task.id).catch(error => {
+      console.error('Failed to check nearby reminders', error);
+      return [];
+    });
+    mergedIds.push(...nearby);
+  }
+  const displayTitle = getMergedDisplayTitle(mergedIds);
+  notifySystem(displayTitle, getTaskDisplayDesc(task), { showToast: false }).catch(console.error);
   const endsAt = Date.now() + lockDuration * 1000;
   try {
     renderFullUI();
@@ -2061,7 +2082,8 @@ async function startLockScreen(task, mergedTasks = []) {
       autoUnlock,
       restoreFloating: !!settings.floatingWindowEnabled,
       task: {
-        title: getMergedDisplayTitle(mergedIds),
+        title: displayTitle,
+        language: getLocale(),
         desc: getMergedDisplayDesc(mergedIds),
         duration: lockDuration,
         ends_at: endsAt,
@@ -2207,16 +2229,9 @@ function updateLockScreenTimer() {
   const progressEl = document.querySelector('.lock-timer-ring .progress');
 
   if (secondsEl) {
-    const remaining = Math.max(0, Math.floor(Number(lockScreenState.remaining) || 0));
-    if (remaining >= 60) {
-      const mins = Math.floor(remaining / 60);
-      const secs = remaining % 60;
-      secondsEl.textContent = `${mins}:${String(secs).padStart(2, '0')}`;
-      if (unitEl) unitEl.textContent = '分钟';
-    } else {
-      secondsEl.textContent = remaining;
-      if (unitEl) unitEl.textContent = '秒';
-    }
+    const { time, unit } = formatLockTime(lockScreenState.remaining);
+    secondsEl.textContent = time;
+    if (unitEl) unitEl.textContent = unit;
   }
 
   if (progressEl) {
@@ -3462,7 +3477,10 @@ async function bindFloatingWindowLifecycle() {
       ));
       normalizeFloatingSettings();
       updateFloatingUI();
-      await saveSettings();
+      await emit('floating-settings-changed', {
+        floatingWindowWidth: settings.floatingWindowWidth,
+        floatingWindowFontScale: settings.floatingWindowFontScale,
+      }).catch(console.error);
     }, 250);
   }).catch(console.error);
 }

@@ -1,4 +1,4 @@
-use chrono::{Local, Timelike};
+use chrono::{Local, NaiveDateTime, Timelike};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::BufReader;
@@ -151,9 +151,31 @@ struct LockStateInner {
     generation: u64,
     session: Option<LockSession>,
     building_secondary: bool,
-    secondary_failures: HashMap<MonitorGeometry, u8>,
+    secondary_failures: HashMap<MonitorGeometry, SecondaryFailures>,
 }
 struct LockState(Mutex<LockStateInner>);
+
+#[derive(Default)]
+struct SecondaryFailures {
+    count: u8,
+    retry_at: Option<Instant>,
+}
+
+impl SecondaryFailures {
+    const LIMIT: u8 = 3;
+    const COOLDOWN: Duration = Duration::from_secs(5 * 60);
+
+    fn record(&mut self, now: Instant) {
+        self.count = (self.count + 1).min(Self::LIMIT);
+        if self.count == Self::LIMIT {
+            self.retry_at = Some(now + Self::COOLDOWN);
+        }
+    }
+
+    fn cooling_down(&self, now: Instant) -> bool {
+        self.retry_at.is_some_and(|retry| now < retry)
+    }
+}
 
 const LOCK_HEARTBEAT_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -271,7 +293,7 @@ struct TaskTimer {
     disabled_at: Option<Instant>, // 禁用时的时间点，用于计算暂停时长
     snoozed: bool,                // 是否处于推迟状态
     snooze_count: u32,            // 当前已推迟次数
-    daily_last_trigger_key: Option<String>,
+    last_daily_occurrence: Option<NaiveDateTime>,
     frozen_remaining: Option<u64>,
     frozen_total: Option<u64>,
     reset_during_lock: bool,
@@ -306,6 +328,96 @@ impl TimerState {
             is_idle: false,
             idle_start: None,
             idle_start_timestamp: None,
+        }
+    }
+
+    fn frozen(&self) -> bool {
+        self.paused || self.system_locked || self.lock_screen_active || self.is_idle
+    }
+
+    // While paused, all interval anchors (including resets) use the same stopped clock.
+    fn timer_now(&self, now: Instant) -> Instant {
+        self.pause_start.unwrap_or(now)
+    }
+
+    fn update_pause_clock(&mut self, now: Instant) {
+        if self.paused || self.system_locked {
+            if self.pause_start.is_none() {
+                self.pause_start = Some(now);
+                if !self.lock_screen_active && !self.is_idle {
+                    freeze_active_timers(self, now);
+                }
+            }
+            return;
+        }
+
+        // Account for the union of manual pause and OS lock exactly once.
+        let Some(start) = self.pause_start.take() else {
+            return;
+        };
+        let duration = now.saturating_duration_since(start);
+        if let Some(lock_start) = &mut self.lock_screen_start {
+            *lock_start += duration;
+        }
+        if let Some(idle_start) = &mut self.idle_start {
+            *idle_start += duration;
+        }
+        for timer in self.tasks.values_mut() {
+            timer.reset_time += duration;
+            if let Some(disabled_at) = &mut timer.disabled_at {
+                *disabled_at += duration;
+            } else if !self.lock_screen_active && !self.is_idle {
+                clear_timer_freeze(timer);
+            }
+        }
+    }
+
+    fn set_paused(&mut self, paused: bool, now: Instant) {
+        self.paused = paused;
+        self.update_pause_clock(now);
+    }
+
+    fn set_system_locked(&mut self, locked: bool, now: Instant) {
+        if self.system_locked == locked {
+            return;
+        }
+        self.system_locked = locked;
+        self.update_pause_clock(now);
+        if !locked {
+            let effective_now = self.timer_now(now);
+            let frozen = self.frozen();
+            for timer in self.tasks.values_mut() {
+                if timer.config.auto_reset_on_idle && !timer.snoozed {
+                    timer.reset(effective_now, frozen, self.lock_screen_active);
+                }
+            }
+        }
+    }
+
+    fn reset_all(&mut self, now: Instant) {
+        let effective_now = self.timer_now(now);
+        let frozen = self.frozen();
+        for timer in self.tasks.values_mut() {
+            timer.reset(effective_now, frozen, self.lock_screen_active);
+        }
+        self.pending_triggers.clear();
+    }
+}
+
+impl TaskTimer {
+    fn reset(&mut self, now: Instant, frozen: bool, during_lock: bool) {
+        self.reset_time = now;
+        self.reset_during_lock = during_lock;
+        self.triggered = false;
+        self.snoozed = false;
+        self.snooze_count = 0;
+        if self.disabled_at.is_some() {
+            self.disabled_at = Some(now);
+        }
+        if frozen || self.disabled_at.is_some() {
+            freeze_timer_countdown(self, now);
+        } else {
+            clear_timer_freeze(self);
         }
     }
 }
@@ -347,45 +459,63 @@ fn parse_daily_time(value: &str) -> Option<(u32, u32)> {
     Some((hour, minute))
 }
 
-fn current_daily_trigger_key(task: &TaskConfig) -> Option<String> {
-    if !is_daily_task(task) {
-        return None;
-    }
-
-    let now = Local::now();
-    for value in &task.daily_times {
-        if let Some((hour, minute)) = parse_daily_time(value) {
-            if now.hour() == hour && now.minute() == minute {
-                return Some(format!(
-                    "{}:{:02}:{:02}",
-                    now.format("%Y-%m-%d"),
-                    hour,
-                    minute
-                ));
+// A daily slot can be consumed early by a merged break. Both the countdown
+// and the scheduler must skip that exact occurrence, even across midnight.
+fn next_daily_occurrence(timer: &TaskTimer, now: NaiveDateTime) -> Option<NaiveDateTime> {
+    timer
+        .config
+        .daily_times
+        .iter()
+        .filter_map(|value| {
+            let (hour, minute) = parse_daily_time(value)?;
+            let mut target = now.date().and_hms_opt(hour, minute, 0)?;
+            if target + chrono::Duration::minutes(1) <= now {
+                target += chrono::Duration::days(1);
             }
-        }
-    }
-    None
+            if timer
+                .last_daily_occurrence
+                .is_some_and(|last| target <= last)
+            {
+                target += chrono::Duration::days(1);
+            }
+            Some(target)
+        })
+        .min()
 }
 
-fn daily_remaining_seconds(task: &TaskConfig) -> u64 {
-    let now = Local::now();
-    let now_secs = now.hour() * 3600 + now.minute() * 60 + now.second();
-    let mut best: Option<u32> = None;
+fn take_daily_trigger(timer: &mut TaskTimer, now: NaiveDateTime) -> bool {
+    let Some(slot) = next_daily_occurrence(timer, now) else {
+        return false;
+    };
+    if slot > now {
+        return false;
+    }
+    timer.last_daily_occurrence = Some(slot);
+    true
+}
 
-    for value in &task.daily_times {
-        if let Some((hour, minute)) = parse_daily_time(value) {
-            let target_secs = hour * 3600 + minute * 60;
-            let remaining = if target_secs >= now_secs {
-                target_secs - now_secs
-            } else {
-                24 * 3600 - now_secs + target_secs
-            };
-            best = Some(best.map_or(remaining, |current| current.min(remaining)));
+fn mark_merged_daily_tasks(state: &mut TimerState, task_ids: &[String], now: NaiveDateTime) {
+    // The first task triggered this break. Only the additional tasks are taken early.
+    for id in task_ids.iter().skip(1) {
+        let Some(timer) = state.tasks.get_mut(id) else {
+            continue;
+        };
+        if is_daily_task(&timer.config)
+            && timer.config.enabled
+            && timer.disabled_at.is_none()
+            && !timer.triggered
+            && !timer.snoozed
+        {
+            timer.last_daily_occurrence = next_daily_occurrence(timer, now);
         }
     }
+}
 
-    best.unwrap_or(task.interval.saturating_mul(60) as u32) as u64
+fn daily_remaining_seconds(timer: &TaskTimer, now: NaiveDateTime) -> u64 {
+    let now = now.with_nanosecond(0).unwrap();
+    next_daily_occurrence(timer, now)
+        .map(|slot| (slot - now).num_seconds().max(0) as u64)
+        .unwrap_or_else(|| timer.config.interval.saturating_mul(60))
 }
 
 fn calculate_timer_countdown(
@@ -412,8 +542,10 @@ fn calculate_timer_countdown(
             .map(|duration| duration.as_secs())
             .unwrap_or(0)
     } else if is_daily {
-        if live_daily {
-            daily_remaining_seconds(&timer.config)
+        if timer.triggered {
+            0
+        } else if live_daily {
+            daily_remaining_seconds(timer, Local::now().naive_local())
         } else {
             timer
                 .reset_time
@@ -446,7 +578,8 @@ fn freeze_timer_countdown(timer: &mut TaskTimer, now: Instant) {
     }
 
     if timer.disabled_at.is_none() && !timer.snoozed && is_daily_task(&timer.config) {
-        timer.reset_time = now + Duration::from_secs(daily_remaining_seconds(&timer.config));
+        timer.reset_time =
+            now + Duration::from_secs(daily_remaining_seconds(timer, Local::now().naive_local()));
     }
 
     let effective_now = timer.disabled_at.unwrap_or(now);
@@ -488,7 +621,7 @@ mod tests {
             disabled_at: None,
             snoozed: false,
             snooze_count: 0,
-            daily_last_trigger_key: None,
+            last_daily_occurrence: None,
             frozen_remaining: None,
             frozen_total: None,
             reset_during_lock: false,
@@ -522,6 +655,165 @@ mod tests {
 
         assert_eq!(timer.frozen_remaining, Some(45 * 60));
         assert_eq!(timer.frozen_total, Some(45 * 60));
+    }
+
+    #[test]
+    fn resetting_during_pause_starts_a_full_interval_on_resume() {
+        let start = Instant::now();
+        let resume = start + Duration::from_secs(120);
+        for reset_all in [false, true] {
+            let mut state = TimerState::new();
+            state.tasks.insert(
+                "sit".into(),
+                interval_timer(20, start - Duration::from_secs(300)),
+            );
+            state.set_paused(true, start);
+            if reset_all {
+                state.reset_all(resume);
+            } else {
+                reset_task_timer(&mut state, "sit", start + Duration::from_secs(90));
+            }
+            assert_eq!(state.tasks["sit"].frozen_remaining, Some(1200));
+            state.set_paused(false, resume);
+            assert_eq!(state.tasks["sit"].reset_time, resume);
+            assert_eq!(
+                calculate_timer_countdown(&state.tasks["sit"], resume, true).0,
+                1200
+            );
+        }
+    }
+
+    #[test]
+    fn overlapping_system_lock_and_pause_only_freeze_once() {
+        let start = Instant::now();
+        for reset in [false, true] {
+            let mut state = TimerState::new();
+            let mut task = interval_timer(20, start - Duration::from_secs(300));
+            task.config.auto_reset_on_idle = reset;
+            state.tasks.insert("sit".into(), task);
+            state.set_paused(true, start);
+            state.set_system_locked(true, start + Duration::from_secs(90));
+            state.set_system_locked(false, start + Duration::from_secs(120));
+            let expected = if reset { 1200 } else { 900 };
+            assert_eq!(state.tasks["sit"].frozen_remaining, Some(expected));
+            let resume = start + Duration::from_secs(180);
+            state.set_paused(false, resume);
+            assert_eq!(
+                calculate_timer_countdown(&state.tasks["sit"], resume, true).0,
+                expected
+            );
+        }
+    }
+
+    #[test]
+    fn resuming_before_system_unlock_keeps_the_clock_stopped() {
+        let start = Instant::now();
+        let mut state = TimerState::new();
+        let mut task = interval_timer(20, start - Duration::from_secs(300));
+        task.config.auto_reset_on_idle = false;
+        state.tasks.insert("sit".into(), task);
+        state.set_system_locked(true, start);
+        state.set_paused(true, start + Duration::from_secs(15));
+        state.set_paused(false, start + Duration::from_secs(35));
+        assert_eq!(state.pause_start, Some(start));
+        let unlock = start + Duration::from_secs(50);
+        state.set_system_locked(false, unlock);
+        assert_eq!(
+            calculate_timer_countdown(&state.tasks["sit"], unlock, true).0,
+            900
+        );
+    }
+
+    #[test]
+    fn pause_during_rest_does_not_double_count_the_overlap() {
+        let start = Instant::now();
+        let mut state = TimerState::new();
+        state.tasks.insert(
+            "eye".into(),
+            interval_timer(20, start - Duration::from_secs(10)),
+        );
+        state.lock_screen_start = Some(start);
+        state.lock_screen_active = true;
+        state.set_paused(true, start + Duration::from_secs(10));
+        state.set_paused(false, start + Duration::from_secs(30));
+        let end = start + Duration::from_secs(60);
+        resume_after_lock_screen(&mut state, end);
+        assert_eq!(
+            calculate_timer_countdown(&state.tasks["eye"], end, true).0,
+            1190
+        );
+    }
+
+    fn daily_timer(times: &[&str]) -> TaskTimer {
+        let mut timer = interval_timer(60, Instant::now());
+        timer.config.id = "water".into();
+        timer.config.schedule_type = "daily".into();
+        timer.config.daily_times = times.iter().map(|s| s.to_string()).collect();
+        timer
+    }
+
+    #[test]
+    fn merged_daily_reminder_skips_only_the_included_occurrence() {
+        let start = chrono::NaiveDate::from_ymd_opt(2026, 12, 21)
+            .unwrap()
+            .and_hms_opt(10, 29, 30)
+            .unwrap();
+        let mut state = TimerState::new();
+        state
+            .tasks
+            .insert("water".into(), daily_timer(&["15:30", "10:30"]));
+        assert_eq!(daily_remaining_seconds(&state.tasks["water"], start), 30);
+        mark_merged_daily_tasks(&mut state, &["sit".into(), "water".into()], start);
+        reset_task_timer(&mut state, "water", Instant::now());
+        let water = state.tasks.get_mut("water").unwrap();
+        let due = start + chrono::Duration::seconds(30);
+        assert_eq!(daily_remaining_seconds(water, due), 5 * 3600);
+        assert!(!take_daily_trigger(water, due));
+        assert!(!take_daily_trigger(
+            water,
+            due + chrono::Duration::seconds(31)
+        ));
+        let afternoon = due + chrono::Duration::hours(5);
+        assert!(take_daily_trigger(water, afternoon));
+        assert!(!take_daily_trigger(
+            water,
+            afternoon + chrono::Duration::seconds(1)
+        ));
+        assert!(take_daily_trigger(water, due + chrono::Duration::days(1)));
+    }
+
+    #[test]
+    fn daily_merge_across_midnight_does_not_rearm_at_zero() {
+        let start = chrono::NaiveDate::from_ymd_opt(2026, 12, 31)
+            .unwrap()
+            .and_hms_opt(23, 59, 45)
+            .unwrap();
+        let mut state = TimerState::new();
+        state.tasks.insert("water".into(), daily_timer(&["00:00"]));
+        mark_merged_daily_tasks(&mut state, &["sit".into(), "water".into()], start);
+        let timer = state.tasks.get_mut("water").unwrap();
+        assert_eq!(daily_remaining_seconds(timer, start), 86_415);
+        let midnight = start + chrono::Duration::seconds(15);
+        assert!(!take_daily_trigger(timer, midnight));
+        assert!(take_daily_trigger(
+            timer,
+            midnight + chrono::Duration::days(1)
+        ));
+    }
+
+    #[test]
+    fn secondary_screen_failure_limit_allows_a_later_retry() {
+        let start = Instant::now();
+        let mut failures = SecondaryFailures::default();
+        for _ in 0..SecondaryFailures::LIMIT {
+            assert!(!failures.cooling_down(start));
+            failures.record(start);
+        }
+        assert!(failures.cooling_down(start + Duration::from_secs(1)));
+        let retry = start + SecondaryFailures::COOLDOWN;
+        assert!(!failures.cooling_down(retry));
+        failures.record(retry);
+        assert!(failures.cooling_down(retry));
     }
 
     #[test]
@@ -745,6 +1037,8 @@ struct LockTaskArgs {
     current_snooze_count: u32,
     #[serde(default)]
     bg_image: String,
+    #[serde(default)]
+    language: String,
 }
 
 // ============= 定时器命令 =============
@@ -876,9 +1170,8 @@ fn rebuild_tray_menu(app: &AppHandle) {
 fn sync_tasks(app: tauri::AppHandle, tasks: Vec<TaskConfig>) {
     {
         let mut state = get_timer_state().lock().unwrap();
-        let now = Instant::now();
-        let should_freeze_new_state =
-            state.paused || state.system_locked || state.lock_screen_active || state.is_idle;
+        let now = state.timer_now(Instant::now());
+        let should_freeze_new_state = state.frozen();
 
         // 保留现有任务的计时状态，只更新配置
         let mut new_tasks: HashMap<String, TaskTimer> = HashMap::new();
@@ -904,7 +1197,7 @@ fn sync_tasks(app: tauri::AppHandle, tasks: Vec<TaskConfig>) {
                         disabled_at: None,
                         snoozed: false,
                         snooze_count: 0,
-                        daily_last_trigger_key: None,
+                        last_daily_occurrence: None,
                         frozen_remaining: None,
                         frozen_total: None,
                         reset_during_lock: false,
@@ -928,7 +1221,7 @@ fn sync_tasks(app: tauri::AppHandle, tasks: Vec<TaskConfig>) {
                         disabled_at: None,
                         snoozed: existing.snoozed,
                         snooze_count: existing.snooze_count,
-                        daily_last_trigger_key: existing.daily_last_trigger_key.clone(),
+                        last_daily_occurrence: existing.last_daily_occurrence,
                         frozen_remaining: None,
                         frozen_total: None,
                         reset_during_lock: existing.reset_during_lock,
@@ -947,7 +1240,7 @@ fn sync_tasks(app: tauri::AppHandle, tasks: Vec<TaskConfig>) {
                         disabled_at: Some(now),
                         snoozed: existing.snoozed,
                         snooze_count: existing.snooze_count,
-                        daily_last_trigger_key: existing.daily_last_trigger_key.clone(),
+                        last_daily_occurrence: existing.last_daily_occurrence,
                         frozen_remaining: existing.frozen_remaining,
                         frozen_total: existing.frozen_total,
                         reset_during_lock: existing.reset_during_lock,
@@ -965,7 +1258,7 @@ fn sync_tasks(app: tauri::AppHandle, tasks: Vec<TaskConfig>) {
                             disabled_at: existing.disabled_at,
                             snoozed: existing.snoozed,
                             snooze_count: existing.snooze_count,
-                            daily_last_trigger_key: existing.daily_last_trigger_key.clone(),
+                            last_daily_occurrence: existing.last_daily_occurrence,
                             frozen_remaining: existing.frozen_remaining,
                             frozen_total: existing.frozen_total,
                             reset_during_lock: existing.reset_during_lock,
@@ -982,7 +1275,7 @@ fn sync_tasks(app: tauri::AppHandle, tasks: Vec<TaskConfig>) {
                     disabled_at: if task.enabled { None } else { Some(now) },
                     snoozed: false,
                     snooze_count: 0,
-                    daily_last_trigger_key: None,
+                    last_daily_occurrence: None,
                     frozen_remaining: None,
                     frozen_total: None,
                     reset_during_lock: false,
@@ -1011,38 +1304,18 @@ fn sync_tasks(app: tauri::AppHandle, tasks: Vec<TaskConfig>) {
 
 #[tauri::command]
 fn timer_pause() {
-    let mut state = get_timer_state().lock().unwrap();
-    if !state.paused {
-        let now = Instant::now();
-        freeze_active_timers(&mut state, now);
-        state.paused = true;
-        state.pause_start = Some(now);
-    }
+    get_timer_state()
+        .lock()
+        .unwrap()
+        .set_paused(true, Instant::now());
 }
 
 #[tauri::command]
 fn timer_resume() {
-    let mut state = get_timer_state().lock().unwrap();
-    if state.paused {
-        if let Some(pause_start) = state.pause_start {
-            let pause_duration = pause_start.elapsed();
-            let keep_frozen = state.system_locked || state.lock_screen_active || state.is_idle;
-            // 补偿暂停时间
-            for timer in state.tasks.values_mut() {
-                timer.reset_time += pause_duration;
-                // 如果任务被禁用，也需要同步更新 disabled_at，保持相对时间不变
-                if let Some(ref mut disabled_at) = timer.disabled_at {
-                    *disabled_at += pause_duration;
-                } else if keep_frozen {
-                    freeze_timer_countdown(timer, Instant::now());
-                } else {
-                    clear_timer_freeze(timer);
-                }
-            }
-        }
-        state.paused = false;
-        state.pause_start = None;
-    }
+    get_timer_state()
+        .lock()
+        .unwrap()
+        .set_paused(false, Instant::now());
 }
 
 #[tauri::command]
@@ -1053,7 +1326,7 @@ fn timer_is_paused() -> bool {
 #[tauri::command]
 fn timer_pause_task(task_id: String) {
     let mut state = get_timer_state().lock().unwrap();
-    let now = Instant::now();
+    let now = state.timer_now(Instant::now());
     if let Some(timer) = state.tasks.get_mut(&task_id) {
         if timer.config.enabled && timer.disabled_at.is_none() {
             freeze_timer_countdown(timer, now);
@@ -1065,9 +1338,8 @@ fn timer_pause_task(task_id: String) {
 #[tauri::command]
 fn timer_resume_task(task_id: String) {
     let mut state = get_timer_state().lock().unwrap();
-    let now = Instant::now();
-    let keep_frozen =
-        state.paused || state.system_locked || state.lock_screen_active || state.is_idle;
+    let now = state.timer_now(Instant::now());
+    let keep_frozen = state.frozen();
     if let Some(timer) = state.tasks.get_mut(&task_id) {
         if timer.config.enabled {
             if let Some(disabled_at) = timer.disabled_at {
@@ -1091,60 +1363,24 @@ fn timer_reset_task(task_id: String) {
 }
 
 fn reset_task_timer(state: &mut TimerState, task_id: &str, now: Instant) {
-    let reset_during_lock = state.lock_screen_active;
-    let should_freeze =
-        state.paused || state.system_locked || state.lock_screen_active || state.is_idle;
+    let now = state.timer_now(now);
+    let frozen = state.frozen();
     if let Some(timer) = state.tasks.get_mut(task_id) {
-        timer.reset_time = now;
-        timer.reset_during_lock = reset_during_lock;
-        timer.triggered = false;
-        timer.snoozed = false;
-        timer.snooze_count = 0;
-        // 如果任务禁用，也更新 disabled_at
-        if timer.disabled_at.is_some() {
-            timer.disabled_at = Some(now);
-            freeze_timer_countdown(timer, now);
-        } else if should_freeze {
-            freeze_timer_countdown(timer, now);
-        } else {
-            clear_timer_freeze(timer);
-        }
+        timer.reset(now, frozen, state.lock_screen_active);
     }
     clear_pending_trigger(state, task_id);
 }
 
 #[tauri::command]
 fn timer_reset_all() {
-    let mut state = get_timer_state().lock().unwrap();
-    let now = Instant::now();
-    let reset_during_lock = state.lock_screen_active;
-    let should_freeze =
-        state.paused || state.system_locked || state.lock_screen_active || state.is_idle;
-    for timer in state.tasks.values_mut() {
-        timer.reset_time = now;
-        timer.reset_during_lock = reset_during_lock;
-        timer.triggered = false;
-        timer.snoozed = false;
-        timer.snooze_count = 0;
-        // 如果任务禁用，也更新 disabled_at
-        if timer.disabled_at.is_some() {
-            timer.disabled_at = Some(now);
-            freeze_timer_countdown(timer, now);
-        } else if should_freeze {
-            freeze_timer_countdown(timer, now);
-        } else {
-            clear_timer_freeze(timer);
-        }
-    }
-    state.pending_triggers.clear();
+    get_timer_state().lock().unwrap().reset_all(Instant::now());
 }
 
 #[tauri::command]
 fn timer_snooze_task(task_id: String, minutes: u64) {
     let mut state = get_timer_state().lock().unwrap();
-    let now = Instant::now();
-    let should_freeze =
-        state.paused || state.system_locked || state.lock_screen_active || state.is_idle;
+    let now = state.timer_now(Instant::now());
+    let should_freeze = state.frozen();
     if let Some(timer) = state.tasks.get_mut(&task_id) {
         let snooze_duration = Duration::from_secs(minutes * 60);
         timer.reset_time = now + snooze_duration;
@@ -1175,8 +1411,7 @@ fn get_countdowns() -> Vec<CountdownInfo> {
     } else {
         now
     };
-    let globally_frozen =
-        state.paused || state.system_locked || state.lock_screen_active || state.is_idle;
+    let globally_frozen = state.frozen();
 
     state
         .tasks
@@ -1238,54 +1473,10 @@ fn ack_triggered_task(task_id: String) {
 
 #[tauri::command]
 fn timer_set_system_locked(locked: bool) {
-    let mut state = get_timer_state().lock().unwrap();
-    let now = Instant::now();
-
-    if locked && !state.system_locked {
-        // 刚锁屏，记录暂停时间
-        freeze_active_timers(&mut state, now);
-        state.system_locked = true;
-        if state.pause_start.is_none() {
-            state.pause_start = Some(now);
-        }
-    } else if !locked && state.system_locked {
-        // 解锁
-        let pause_duration = state.pause_start.map(|s| s.elapsed());
-        let keep_frozen = state.paused || state.lock_screen_active || state.is_idle;
-
-        for timer in state.tasks.values_mut() {
-            if timer.config.auto_reset_on_idle {
-                // 勾选了"空闲重置"，直接重置为初始值
-                timer.reset_time = now;
-                timer.triggered = false;
-                // 如果任务被禁用，也更新 disabled_at
-                if timer.disabled_at.is_some() {
-                    timer.disabled_at = Some(now);
-                    freeze_timer_countdown(timer, now);
-                } else if keep_frozen {
-                    freeze_timer_countdown(timer, now);
-                } else {
-                    clear_timer_freeze(timer);
-                }
-            } else if let Some(duration) = pause_duration {
-                // 没有勾选，补偿暂停时间
-                timer.reset_time += duration;
-                // 如果任务被禁用，也需要同步更新 disabled_at，保持相对时间不变
-                if let Some(ref mut disabled_at) = timer.disabled_at {
-                    *disabled_at += duration;
-                } else if keep_frozen {
-                    freeze_timer_countdown(timer, now);
-                } else {
-                    clear_timer_freeze(timer);
-                }
-            }
-        }
-
-        state.system_locked = false;
-        if !state.paused {
-            state.pause_start = None;
-        }
-    }
+    get_timer_state()
+        .lock()
+        .unwrap()
+        .set_system_locked(locked, Instant::now());
 }
 
 fn compensate_lock_screen_timers(
@@ -1319,6 +1510,7 @@ fn compensate_lock_screen_timers(
 }
 
 fn resume_after_lock_screen(state: &mut TimerState, now: Instant) {
+    let now = state.timer_now(now);
     if let Some(lock_start) = state.lock_screen_start.take() {
         let keep_frozen = state.paused || state.system_locked || state.is_idle;
         compensate_lock_screen_timers(
@@ -1989,6 +2181,7 @@ fn start_timer_thread(app_handle: AppHandle) {
                     // 空闲时不触发任何任务，但仍然发送倒计时更新
                 } else {
                     // 正常检查任务触发
+                    let local_now = Local::now().naive_local();
                     for timer in state.tasks.values_mut() {
                         if !timer.config.enabled {
                             continue;
@@ -2012,17 +2205,14 @@ fn start_timer_thread(app_handle: AppHandle) {
                         }
 
                         if is_daily_task(&timer.config) {
-                            if let Some(key) = current_daily_trigger_key(&timer.config) {
-                                if timer.daily_last_trigger_key.as_deref() != Some(&key) {
-                                    tasks_to_trigger.push(TaskTriggeredPayload {
-                                        id: timer.config.id.clone(),
-                                        title: timer.config.title.clone(),
-                                        desc: timer.config.desc.clone(),
-                                        icon: timer.config.icon.clone(),
-                                    });
-                                    timer.daily_last_trigger_key = Some(key);
-                                    timer.triggered = true;
-                                }
+                            if take_daily_trigger(timer, local_now) {
+                                tasks_to_trigger.push(TaskTriggeredPayload {
+                                    id: timer.config.id.clone(),
+                                    title: timer.config.title.clone(),
+                                    desc: timer.config.desc.clone(),
+                                    icon: timer.config.icon.clone(),
+                                });
+                                timer.triggered = true;
                             }
                         } else if !timer.triggered {
                             let elapsed = now.saturating_duration_since(timer.reset_time).as_secs();
@@ -2533,6 +2723,7 @@ fn create_secondary_lock_window(
         .append_pair("desc", &task.desc)
         .append_pair("duration", &task.duration.to_string())
         .append_pair("ends_at", &task.ends_at.to_string())
+        .append_pair("language", &task.language)
         .append_pair("icon", &task.icon)
         .append_pair("strict_mode", &task.strict_mode.to_string())
         .append_pair("allow_strict_snooze", &task.allow_strict_snooze.to_string())
@@ -2579,7 +2770,6 @@ fn open_secondary_lock_windows(
     monitors: Vec<tauri::Monitor>,
     task: LockTaskArgs,
 ) {
-    const MAX_FAILURES: u8 = 3;
     let state = app.state::<LockState>();
     for (index, monitor) in monitors.iter().enumerate() {
         let geometry = monitor_geometry(monitor);
@@ -2590,7 +2780,11 @@ fn open_secondary_lock_windows(
             {
                 break;
             }
-            if lock.secondary_failures.get(&geometry).copied().unwrap_or(0) >= MAX_FAILURES {
+            if lock
+                .secondary_failures
+                .get(&geometry)
+                .is_some_and(|failures| failures.cooling_down(Instant::now()))
+            {
                 continue;
             }
         }
@@ -2637,11 +2831,12 @@ fn open_secondary_lock_windows(
                 let failures = {
                     let mut lock = state.0.lock().unwrap();
                     let failures = lock.secondary_failures.entry(geometry).or_default();
-                    *failures += 1;
-                    *failures
+                    failures.record(Instant::now());
+                    failures.count
                 };
                 log_lock_error(format_args!(
-                    "could not open {label} on {geometry:?} ({failures}/{MAX_FAILURES}): {error}"
+                    "could not open {label} on {geometry:?} ({failures}/{}): {error}",
+                    SecondaryFailures::LIMIT
                 ));
             }
         }
@@ -2682,6 +2877,12 @@ fn enter_lock_mode(
         if lock.session.is_some() {
             return Err("another lock session is active".into());
         }
+        let mut timers = get_timer_state().lock().unwrap();
+        mark_merged_daily_tasks(&mut timers, &task_ids, Local::now().naive_local());
+        let timer_now = timers.timer_now(now);
+        freeze_active_timers(&mut timers, timer_now);
+        timers.lock_screen_active = true;
+        timers.lock_screen_start = Some(timer_now);
         lock.generation += 1;
         lock.session = Some(LockSession {
             windows: Vec::new(),
@@ -2696,10 +2897,6 @@ fn enter_lock_mode(
             restore_main,
             restore_floating,
         });
-        let mut timers = get_timer_state().lock().unwrap();
-        freeze_active_timers(&mut timers, now);
-        timers.lock_screen_active = true;
-        timers.lock_screen_start = Some(now);
         let start_secondary = !monitors.is_empty() && !lock.building_secondary;
         lock.building_secondary |= start_secondary;
         (lock.generation, start_secondary)
@@ -2891,19 +3088,11 @@ pub fn run() {
                         let _ = app.emit("toggle-pause", ());
                     } else if id_str.starts_with("reset_task_") {
                         let task_id = id_str.trim_start_matches("reset_task_");
-                        let mut state = get_timer_state().lock().unwrap();
-                        let now = Instant::now();
-                        let reset_during_lock = state.lock_screen_active;
-                        if let Some(timer) = state.tasks.get_mut(task_id) {
-                            timer.reset_time = now;
-                            timer.reset_during_lock = reset_during_lock;
-                            timer.triggered = false;
-                            timer.snoozed = false;
-                            timer.snooze_count = 0;
-                            if timer.disabled_at.is_some() {
-                                timer.disabled_at = Some(now);
-                            }
-                        }
+                        reset_task_timer(
+                            &mut get_timer_state().lock().unwrap(),
+                            task_id,
+                            Instant::now(),
+                        );
                     }
                 })
                 .on_tray_icon_event(|tray, event| {
