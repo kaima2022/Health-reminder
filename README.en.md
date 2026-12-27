@@ -58,17 +58,32 @@
 
 ## Screenshots
 
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@336e561c195bf6e0d9ec3fa0f9e5b78e86353e17/docs/screenshots/daily-en.png" width="320" alt="Stand up every 45 minutes and drink water at 10:30 and 15:30">
-  &ensp;
-  <img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@336e561c195bf6e0d9ec3fa0f9e5b78e86353e17/docs/screenshots/dashboard-en.png" width="399" alt="The dashboard shows today’s breaks and drinks, with 12 minutes and 34 seconds until the next eye break">
-</p>
-
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@v1.10.0/docs/screenshots/menu-en.png" width="356" alt="The floating timer shows the same eye break countdown, with a menu to switch to stand-up or water reminders">
-  <br>
-  <sub>The countdown stays in view when you hide the main window. Open the menu to switch tasks.</sub>
-</p>
+<table align="center">
+  <tr>
+    <th align="center">Overview</th>
+    <th align="center">Schedule</th>
+    <th align="center">Floating timer</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@336e561c195bf6e0d9ec3fa0f9e5b78e86353e17/docs/screenshots/dashboard-en.png" width="216" alt="Today’s breaks and drinks, with 12 minutes and 34 seconds until the next eye break"></td>
+    <td align="center"><img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@336e561c195bf6e0d9ec3fa0f9e5b78e86353e17/docs/screenshots/daily-en.png" width="174" alt="Stand up every 45 minutes and drink water at 10:30 and 15:30"></td>
+    <td align="center">
+      <img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@3308ed844ea1e395e652d33c5b95959a823dc94b/docs/screenshots/timer-menu-en.png" width="182" alt="Floating timer menu with individual countdowns"><br>
+      <img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@3308ed844ea1e395e652d33c5b95959a823dc94b/docs/screenshots/timer-next-en.png" width="182" alt="Floating countdown to the next eye break"><br>
+      <img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@3308ed844ea1e395e652d33c5b95959a823dc94b/docs/screenshots/timer-custom-en.png" width="182" alt="Custom countdown to lunch">
+    </td>
+  </tr>
+  <tr>
+    <th align="center">Basic settings</th>
+    <th align="center">Advanced settings</th>
+    <th align="center">Hotkeys</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@3308ed844ea1e395e652d33c5b95959a823dc94b/docs/screenshots/settings-basic-en.webp" width="208" alt="Basic settings for breaks, media playback, theme and shortcuts"></td>
+    <td align="center"><img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@3308ed844ea1e395e652d33c5b95959a823dc94b/docs/screenshots/settings-advanced-en.webp" width="206" alt="Advanced options for automatic unlock, idle detection, merged reminders and snooze limits"></td>
+    <td align="center"><img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@3308ed844ea1e395e652d33c5b95959a823dc94b/docs/screenshots/shortcuts-en.webp" width="198" alt="Keyboard shortcuts for all reminders, individual tasks and break controls"></td>
+  </tr>
+</table>
 
 ## Installation
 

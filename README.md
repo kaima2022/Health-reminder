@@ -58,17 +58,32 @@
 
 ## 界面一览
 
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@336e561c195bf6e0d9ec3fa0f9e5b78e86353e17/docs/screenshots/daily-zh.png" width="344" alt="每 45 分钟提醒起身，每天 10:30 和 15:30 提醒喝水">
-  &ensp;
-  <img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@336e561c195bf6e0d9ec3fa0f9e5b78e86353e17/docs/screenshots/dashboard-zh.png" width="384" alt="主界面显示今日休息和喝水次数，距离下次护眼提醒还有 12 分 34 秒">
-</p>
-
-<p align="center">
-  <img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@v1.10.0/docs/screenshots/menu-zh.png" width="356" alt="悬浮窗显示同一个护眼倒计时，展开菜单可切换到久坐或喝水提醒">
-  <br>
-  <sub>收起主窗口，悬浮窗会继续显示倒计时。展开菜单即可切换任务。</sub>
-</p>
+<table align="center">
+  <tr>
+    <th align="center">主界面</th>
+    <th align="center">任务排程</th>
+    <th align="center">悬浮窗</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@336e561c195bf6e0d9ec3fa0f9e5b78e86353e17/docs/screenshots/dashboard-zh.png" width="216" alt="今日休息与喝水次数，距离下次护眼休息还有 12 分 34 秒"></td>
+    <td align="center"><img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@336e561c195bf6e0d9ec3fa0f9e5b78e86353e17/docs/screenshots/daily-zh.png" width="194" alt="每 45 分钟提醒起身，每天 10:30 和 15:30 提醒喝水"></td>
+    <td align="center">
+      <img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@3308ed844ea1e395e652d33c5b95959a823dc94b/docs/screenshots/timer-menu-zh.png" width="174" alt="展开菜单查看和切换任务"><br>
+      <img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@3308ed844ea1e395e652d33c5b95959a823dc94b/docs/screenshots/timer-next-zh.png" width="174" alt="悬浮窗显示护眼倒计时"><br>
+      <img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@3308ed844ea1e395e652d33c5b95959a823dc94b/docs/screenshots/timer-custom-zh.png" width="174" alt="自定义午休倒计时">
+    </td>
+  </tr>
+  <tr>
+    <th align="center">简洁设置</th>
+    <th align="center">高级设置</th>
+    <th align="center">快捷键</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@3308ed844ea1e395e652d33c5b95959a823dc94b/docs/screenshots/settings-basic-zh.webp" width="212" alt="收起高级选项，设置强制休息、媒体处理、主题和快捷键"></td>
+    <td align="center"><img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@3308ed844ea1e395e652d33c5b95959a823dc94b/docs/screenshots/settings-advanced-zh.webp" width="214" alt="展开高级设置，调整自动解锁、空闲检测、合并提醒和推迟次数"></td>
+    <td align="center"><img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@3308ed844ea1e395e652d33c5b95959a823dc94b/docs/screenshots/shortcuts-zh.webp" width="196" alt="为全部提醒、单个任务和休息页操作设置快捷键"></td>
+  </tr>
+</table>
 
 ## 下载与安装
 
