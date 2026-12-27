@@ -11,6 +11,7 @@
 <p align="center">
   <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><strong>Download</strong></a> ·
   <a href="#demo">30s demo</a> ·
+  <a href="#screenshots">Screenshots</a> ·
   <a href="./docs/guide-en.md">User guide</a> ·
   <a href="./README.md">简体中文</a>
 </p>
@@ -53,6 +54,20 @@
   <a href="./docs/media/demo-en.mp4?raw=true">
     <img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@v1.10.0/docs/media/demo-en.webp" width="800" alt="Play the 30-second demo of scheduling, the floating timer and full-screen reminders">
   </a>
+</p>
+
+## Screenshots
+
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@336e561c195bf6e0d9ec3fa0f9e5b78e86353e17/docs/screenshots/daily-en.png" width="320" alt="Stand up every 45 minutes and drink water at 10:30 and 15:30">
+  &ensp;
+  <img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@336e561c195bf6e0d9ec3fa0f9e5b78e86353e17/docs/screenshots/dashboard-en.png" width="399" alt="The dashboard shows today’s breaks and drinks, with 12 minutes and 34 seconds until the next eye break">
+</p>
+
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@v1.10.0/docs/screenshots/menu-en.png" width="356" alt="The floating timer shows the same eye break countdown, with a menu to switch to stand-up or water reminders">
+  <br>
+  <sub>The countdown stays in view when you hide the main window. Open the menu to switch tasks.</sub>
 </p>
 
 ## Installation

@@ -11,6 +11,7 @@
 <p align="center">
   <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><strong>下载最新版</strong></a> ·
   <a href="#演示">30 秒演示</a> ·
+  <a href="#界面一览">截图</a> ·
   <a href="./docs/guide-zh.md">使用指南</a> ·
   <a href="./README.en.md">English</a>
 </p>
@@ -53,6 +54,20 @@
   <a href="./docs/media/demo-zh.mp4?raw=true">
     <img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@v1.10.0/docs/media/demo-zh.webp" width="800" alt="播放 30 秒演示，查看任务设置、悬浮窗和全屏提醒">
   </a>
+</p>
+
+## 界面一览
+
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@336e561c195bf6e0d9ec3fa0f9e5b78e86353e17/docs/screenshots/daily-zh.png" width="344" alt="每 45 分钟提醒起身，每天 10:30 和 15:30 提醒喝水">
+  &ensp;
+  <img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@336e561c195bf6e0d9ec3fa0f9e5b78e86353e17/docs/screenshots/dashboard-zh.png" width="384" alt="主界面显示今日休息和喝水次数，距离下次护眼提醒还有 12 分 34 秒">
+</p>
+
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@v1.10.0/docs/screenshots/menu-zh.png" width="356" alt="悬浮窗显示同一个护眼倒计时，展开菜单可切换到久坐或喝水提醒">
+  <br>
+  <sub>收起主窗口，悬浮窗会继续显示倒计时。展开菜单即可切换任务。</sub>
 </p>
 
 ## 下载与安装
