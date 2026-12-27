@@ -10,9 +10,6 @@
 
 <p align="center">
   <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><strong>下载最新版</strong></a> ·
-  <a href="#演示">30 秒演示</a> ·
-  <a href="#界面一览">截图</a> ·
-  <a href="./docs/guide-zh.md">使用指南</a> ·
   <a href="./README.en.md">English</a>
 </p>
 
