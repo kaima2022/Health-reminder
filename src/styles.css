@@ -768,13 +768,141 @@ body {
   height: 48px;
 }
 
+#shortcutDialog {
+  width: min(460px, calc(100vw - 28px));
+  max-height: calc(100vh - 36px);
+  margin: auto;
+  border: none;
+  border-radius: 18px;
+  padding: 20px;
+  background: var(--bg-card);
+  color: var(--text);
+  box-shadow: 0 16px 60px #0003;
+}
+
+#shortcutDialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+#shortcutDialog::backdrop {
+  background: rgba(15, 23, 42, 0.42);
+}
+
+#shortcutDialog header,
+#shortcutDialog footer,
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+#shortcutDialog header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 0.85rem;
+}
+
+#shortcutDialog h2 {
+  font-size: 1.05rem;
+}
+
+#shortcutDialog input {
+  accent-color: var(--primary);
+  vertical-align: middle;
+}
+
+#shortcutDialog p,
+#shortcutDialog h3 {
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+#shortcutDialog h3:not(:first-child) {
+  margin-top: 14px;
+}
+
+#shortcutDialog fieldset {
+  border: 0;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+#shortcutDialog fieldset:disabled {
+  opacity: 0.55;
+}
+
+.shortcut-row {
+  min-height: 44px;
+  padding: 4px 2px;
+  font-size: 0.85rem;
+}
+
+.shortcut-row > span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.shortcut-row button {
+  font: inherit;
+  color: var(--text-muted);
+  cursor: pointer;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+}
+
+.shortcut-row .shortcut-key {
+  min-width: 106px;
+  max-width: 56%;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.8rem;
+}
+
+.shortcut-key.recording,
+.shortcut-key:enabled:hover {
+  color: var(--primary);
+  border-color: var(--primary);
+}
+
+.shortcut-row .shortcut-clear {
+  width: 26px;
+  height: 28px;
+  font-size: 1.1rem;
+}
+
+.shortcut-clear:disabled {
+  visibility: hidden;
+}
+
+.shortcut-clear:hover {
+  background: var(--bg-hover);
+  color: var(--danger);
+}
+
+#shortcutDialog .shortcut-error {
+  color: var(--danger);
+}
+
+.shortcut-error:empty {
+  display: none;
+}
+
 .lock-screen {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(0, 0, 0, 0.9);
+  background-color: #18181b;
   background-size: cover;
   background-position: center;
   display: flex;
@@ -869,17 +997,33 @@ body {
 .lock-message {
   font-size: 1rem;
   color: rgba(255, 255, 255, 0.7);
-  margin-bottom: 48px;
+  margin: 0 auto 36px;
   max-width: 280px;
 }
 
-.unlock-btn {
+.lock-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 16px;
+}
+
+.lock-actions button {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+}
+
+.lock-actions button:not(.confirm-btn) {
   position: relative;
-  padding: 16px 32px;
+  padding: 13px 22px;
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 16px;
-  color: rgba(255, 255, 255, 0.7);
+  color: rgba(255, 255, 255, 0.9);
   font-size: 0.875rem;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -888,12 +1032,12 @@ body {
   -webkit-user-select: none;
 }
 
-.unlock-btn:hover {
+.lock-actions button:not(.confirm-btn):hover {
   background: rgba(255, 255, 255, 0.15);
   border-color: rgba(255, 255, 255, 0.3);
 }
 
-.unlock-btn:active {
+.lock-actions button:active {
   transform: scale(0.98);
 }
 
@@ -908,7 +1052,7 @@ body {
   transition: width 0.1s linear;
 }
 
-.unlock-btn .unlock-text {
+.lock-actions button > span:not(.unlock-progress) {
   position: relative;
   z-index: 1;
   display: flex;
@@ -916,12 +1060,23 @@ body {
   gap: 8px;
 }
 
-.unlock-btn .unlock-text svg {
+.lock-actions button svg {
   width: 16px;
   height: 16px;
 }
 
-.unlock-btn.pressing {
+.lock-actions kbd, .lock-restriction {
+  position: relative;
+  font: inherit;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.lock-restriction {
+  margin-top: 15px;
+}
+
+.lock-actions .unlock-btn.pressing {
   border-color: var(--danger);
 }
 

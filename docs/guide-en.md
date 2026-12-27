@@ -32,12 +32,24 @@ Enable **Merge Tasks** to group nearby reminders. With a 60-second threshold, a 
 
 [Download the lake background](./media/lake.jpg?raw=true) and choose the saved image under **Custom Lock Screen Background**.
 
+## Control reminders from the keyboard
+
+Go to **System Settings → Keyboard shortcuts → Set up** and check **Enable shortcuts**. Select a key field, press your combination and choose **Save**. Shortcuts are off by default. Switching them off keeps your assignments.
+
+- **All reminders** use one shortcut to pause and resume, for example `Ctrl + Alt + P`. It works in other apps. During a normal break, press it once to leave full screen and pause all reminders.
+- **Individual tasks**, including custom tasks, can each have their own pause and resume shortcut. Disabling a task releases its shortcut until you enable it again.
+- **Snooze and emergency unlock** work only on the break screen. Snooze respects the configured duration and limit. Hold the unlock shortcut for three seconds. When manual confirmation is on, press Enter or Space to confirm a finished break.
+
+Global shortcuts work on Windows, macOS and Linux with X11. Avoid combinations you use for editing. If a shortcut is already in use, choose another and save again.
+
 ## Common questions
 
 <details>
 <summary>Can I leave a full-screen break early?</summary>
 
-In normal mode, hold the unlock button for three seconds or snooze the break if you have snoozes left. **Force Rest Mode** hides the hold-to-unlock button. Your snooze limit still applies.
+In normal mode, select **Pause all reminders** to leave full screen without counting the break as completed. When you resume, the interrupted interval reminders start a fresh cycle. Other tasks keep their remaining time. You can also hold the unlock button for three seconds or snooze the break.
+
+**Force Rest Mode** disables the pause and emergency unlock buttons and their shortcuts during breaks. Your snooze limit still applies.
 
 </details>
 

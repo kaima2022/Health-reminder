@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="#installation"><img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-334155?style=flat" alt="Windows, macOS and Linux"></a>
-  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.9.5-1677de?style=flat" alt="Version 1.9.5"></a>
+  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.10.0-1677de?style=flat" alt="Version 1.10.0"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-087f72?style=flat" alt="MIT license"></a>
 </p>
 
@@ -35,7 +35,7 @@
 ### 1. It Actually Makes You Rest
 
 - When it’s time for a break, a full-screen countdown appears on every monitor, even when the app is in the tray.
-- Choose how long each break lasts. Turn on Force Rest Mode to hide the emergency unlock button.
+- Choose how long each break lasts and pause with one click. Force Rest Mode disables pause and emergency unlock during breaks.
 
 ### 2. Thoughtful Without Being Intrusive
 
@@ -99,6 +99,11 @@ Use `npm run tauri build -- --no-bundle` to build the executable locally. Run `n
 
 <details>
 <summary>Version history</summary>
+
+### v1.10.0 (2026-12-27)
+
+- Added optional global shortcuts ([#32](https://github.com/kaima2022/Health-reminder/issues/32)). Open **System Settings → Keyboard shortcuts** to assign a pause and resume shortcut to all reminders or to individual tasks. Shortcuts are off by default.
+- **Pause all reminders** leaves full screen without counting the break as completed. You can also assign shortcuts to snooze or hold for three seconds to unlock. Force Rest Mode blocks early unlock and pause.
 
 ### v1.9.5 (2026-12-21)
 

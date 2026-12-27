@@ -69,6 +69,7 @@ export default {
 
   // 锁屏
   lockScreen: {
+    pauseAll: '暂停全部提醒',
     emergencyUnlock: '长按 3 秒紧急解锁',
     restTime: '休息时间',
     restMessage: '让身体和眼睛休息一下吧~',
@@ -79,11 +80,34 @@ export default {
     snoozeDuring: '推迟中 {time}',
   },
 
+  shortcuts: {
+    title: '快捷键',
+    configure: '设置',
+    enable: '启用快捷键',
+    off: '未启用，可为全部提醒或单个任务设置',
+    on: '已启用，已设置 {count} 个快捷键',
+    help: '点击按键框，用 Ctrl、Alt 或 {meta} 搭配字母、数字或 F1–F12，可再加 Shift。全局快捷键在其他应用中也会生效。',
+    global: '全局快捷键',
+    toggle: '暂停 / 继续全部提醒',
+    tasks: '单独暂停 / 继续任务（全局）',
+    break: '仅在休息页生效',
+    snooze: '推迟本次提醒',
+    set: '未设置',
+    recording: '请按组合键…',
+    invalid: '请按下有效的组合键，按 Esc 取消录入。',
+    duplicate: '该组合键已用于「{name}」，请选择其他组合键。',
+    unavailable: '{key} 已被占用或不可用，请换一个组合键。',
+    failed: '系统无法注册快捷键，请检查设置后重试。',
+    saveFailed: '无法保存快捷键，请检查设置文件是否可写。',
+    save: '保存',
+    cancel: '取消',
+  },
+
   // 设置
   settings: {
     title: '系统设置',
     lockScreen: '强制休息模式',
-    lockScreenDesc: '隐藏锁屏页的长按紧急解锁按钮，其他提醒行为不变',
+    lockScreenDesc: '休息时禁用紧急解锁和暂停，推迟次数仍按设置执行',
     lockMediaMode: '锁屏媒体处理',
     lockMediaModeDesc: '仅视频模式只暂停 Windows 明确识别为视频的媒体',
     lockMediaModeVideo: '仅暂停识别到的视频',

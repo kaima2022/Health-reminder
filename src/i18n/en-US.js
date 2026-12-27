@@ -69,6 +69,7 @@ export default {
 
   // Lock screen
   lockScreen: {
+    pauseAll: 'Pause all reminders',
     emergencyUnlock: 'Hold 3 sec to unlock',
     restTime: 'Rest Time',
     restMessage: 'Take a break for your body and eyes~',
@@ -80,10 +81,33 @@ export default {
   },
 
   // Settings
+  shortcuts: {
+    title: 'Keyboard shortcuts',
+    configure: 'Set up',
+    enable: 'Enable shortcuts',
+    off: 'Off. Assign a shortcut to all reminders or just one task.',
+    on: 'On · {count} shortcuts assigned',
+    help: 'Press Ctrl, Alt or {meta} with a letter, number or F1–F12. Shift is optional. Global shortcuts also work in other apps.',
+    global: 'Global shortcut',
+    toggle: 'Pause / resume all reminders',
+    tasks: 'Pause / resume a task globally',
+    break: 'Only on the break screen',
+    snooze: 'Snooze this reminder',
+    set: 'Not set',
+    recording: 'Press keys…',
+    invalid: 'Use a key combination. Press Esc to cancel recording.',
+    duplicate: 'This shortcut is already assigned to “{name}”. Choose another.',
+    unavailable: '{key} is in use or unavailable. Try another shortcut.',
+    failed: 'Could not register shortcuts. Check your settings and try again.',
+    saveFailed: 'Could not save shortcuts. Check that your settings file is writable.',
+    save: 'Save',
+    cancel: 'Cancel',
+  },
+
   settings: {
     title: 'System Settings',
     lockScreen: 'Force Rest Mode',
-    lockScreenDesc: 'Hides the hold-to-unlock control while keeping all other reminder behavior unchanged',
+    lockScreenDesc: 'Disables early unlock and pause during breaks. Your snooze limit still applies.',
     lockMediaMode: 'Lock-screen media',
     lockMediaModeDesc: 'Video-only mode pauses media explicitly identified as video by Windows',
     lockMediaModeVideo: 'Pause detected video only',

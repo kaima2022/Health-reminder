@@ -9,6 +9,9 @@ const monitor = { ...screenBounds, scaleFactor: 1, workArea: screenBounds };
 const backend = window.backend = {
   timers: [],
   resets: [],
+  paused: false,
+  shortcuts: [],
+  snoozed: [],
   session: null,
   ready: false,
   position: { x: 300, y: 100 },
@@ -33,25 +36,53 @@ mockIPC((command, args) => {
       backend.size = args.value.size;
       break;
     case 'plugin:updater|check': return null;
-    case 'timer_is_paused':
+    case 'timer_is_paused': return backend.paused;
+    case 'timer_pause': backend.paused = true; break;
+    case 'timer_resume': backend.paused = false; break;
+    case 'timer_toggle_task_pause': {
+      const timer = backend.timers.find(timer => timer.id === args.taskId);
+      if (timer?.enabled) timer.task_paused = !timer.task_paused;
+      break;
+    }
+    case 'set_global_shortcuts':
+      if (args.shortcuts.includes(backend.occupied)) return Promise.reject(backend.occupied);
+      backend.shortcuts = args.shortcuts;
+      break;
     case 'was_started_silent':
     case 'plugin:autostart|is_enabled': return false;
     case 'load_settings': return localStorage.getItem('settings');
     case 'save_settings':
+      if (backend.writeFailed) return Promise.reject('Settings file is read-only');
       localStorage.setItem('settings', args.settings);
+      break;
+    case 'sync_tasks':
+      backend.tasks = args.tasks;
       break;
     case 'peek_triggered_tasks': return [];
     case 'get_countdowns': return backend.timers;
     case 'enter_lock_mode':
       backend.session = args;
+      if (backend.waitForLock) return backend.waitForLock;
       return 1;
     case 'lock_screen_heartbeat': return !!backend.session;
     case 'timer_reset_task':
       backend.resets.push(args.taskId);
       break;
-    case 'exit_lock_mode':
-      backend.session = null;
+    case 'timer_snooze_task':
+      backend.snoozed.push(args);
       break;
+    case 'exit_lock_mode':
+      if (!backend.session || (args.pause && backend.session.task.strict_mode)) return false;
+      if (args.pause) {
+        backend.paused = true;
+        for (const timer of backend.timers) {
+          if (backend.session.taskIds.includes(timer.id)) {
+            timer.remaining = backend.tasks.find(task => task.id === timer.id).interval * 60;
+          }
+        }
+      }
+      backend.session = null;
+      return true;
     case 'show_main_window':
     case 'set_floating_task_menu_open':
       backend.ready = true;

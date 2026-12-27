@@ -1,6 +1,6 @@
 [package]
 name = "health-reminder"
-version = "1.9.5"
+version = "1.10.0"
 description = "健康提醒助手 - 久坐、喝水、护眼提醒"
 authors = ["you"]
 edition = "2021"
@@ -24,6 +24,7 @@ url = "2"
 tauri-plugin-updater = "2.9.0"
 tauri-plugin-process = "2.3.1"
 tauri-plugin-dialog = "2"
+tauri-plugin-global-shortcut = "~2.3.2"
 chrono = "0.4"
 rodio = "0.21.1"
 

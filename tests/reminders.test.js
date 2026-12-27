@@ -93,6 +93,203 @@ for (const [name, water, include] of [
   });
 }
 
+const shortcuts = {
+  enabled: true,
+  bindings: {
+    toggle: 'control+alt+KeyP',
+    'task:water': 'control+alt+KeyW',
+    snooze: 'control+alt+KeyS',
+    unlock: 'control+alt+KeyU',
+  },
+};
+
+async function pressGlobal(page, action = 'toggle') {
+  await page.evaluate(key => backend.emit('global-shortcut', key), shortcuts.bindings[action]);
+}
+
+test('shortcuts are opt-in, editable, persistent, and conflict safe', async t => {
+  const page = await openMain(t);
+  await page.setViewportSize({ width: 420, height: 720 });
+  assert.deepEqual(await page.evaluate(() => backend.shortcuts), []);
+  await page.locator('#shortcutSettingsBtn').click();
+  await page.locator('#shortcutEnabled').check();
+  const toggle = page.locator('[data-action="toggle"]');
+  const water = page.locator('[data-action="task:water"]');
+  const save = page.locator('#shortcutSave');
+  const error = page.locator('.shortcut-error');
+  await toggle.click();
+  await page.keyboard.press('p');
+  assert.match(await error.textContent(), /组合键/);
+  await page.keyboard.press('Control+Alt+p');
+  assert.equal(await toggle.innerText(), 'Ctrl + Alt + P');
+  await water.click();
+  await page.keyboard.press('Control+Alt+p');
+  assert.match(await error.textContent(), /已用于/);
+  await page.keyboard.press('Control+Alt+w');
+  await save.click();
+  await page.waitForFunction(() => JSON.parse(localStorage.settings).shortcuts?.enabled);
+  await page.reload();
+  await page.waitForFunction(() => backend.ready);
+  const registered = [shortcuts.bindings.toggle, shortcuts.bindings['task:water']];
+  assert.deepEqual(await page.evaluate(() => backend.shortcuts), registered);
+  await page.locator('#shortcutSettingsBtn').click();
+  await water.click();
+  await pressGlobal(page);
+  assert.match(await error.textContent(), /已用于/);
+  assert.equal(await page.evaluate(() => backend.paused), false);
+  await page.keyboard.press('Alt+F8');
+  await page.evaluate(() => { backend.occupied = 'alt+F8'; });
+  await save.click();
+  assert.match(await error.textContent(), /Alt \+ F8/);
+  assert.deepEqual(await page.evaluate(() => backend.shortcuts), registered);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.settings).shortcuts.bindings['task:water']), registered[1]);
+  await water.click();
+  await page.keyboard.press('Backspace');
+  await page.locator('#shortcutEnabled').uncheck();
+  await save.click();
+  await page.waitForFunction(() => !JSON.parse(localStorage.settings).shortcuts.enabled);
+  assert.deepEqual(await page.evaluate(() => backend.shortcuts), []);
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.settings).shortcuts.bindings), { toggle: registered[0] });
+  await pressGlobal(page);
+  assert.equal(await page.evaluate(() => backend.paused), false);
+});
+
+test('a failed settings write restores the active global shortcuts', async t => {
+  const page = await openMain(t, { shortcuts });
+  await page.locator('#shortcutSettingsBtn').click();
+  await page.locator('#shortcutEnabled').uncheck();
+  await page.evaluate(() => { backend.writeFailed = true; });
+  await page.locator('#shortcutSave').click();
+  await page.locator('.shortcut-error').waitFor({ state: 'visible' });
+  assert.deepEqual(await page.evaluate(() => backend.shortcuts), ['control+alt+KeyP', 'control+alt+KeyW']);
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.settings).shortcuts), shortcuts);
+});
+
+test('global and individual pause are independent and disabled tasks release their keys', async t => {
+  const page = await openMain(t, { shortcuts });
+  await page.evaluate(() => {
+    backend.timers = ['sit', 'water'].map(id => ({ id, remaining: 45, enabled: true, task_paused: false }));
+  });
+  assert.deepEqual(await page.evaluate(() => backend.shortcuts), ['control+alt+KeyP', 'control+alt+KeyW']);
+  await pressGlobal(page, 'task:water');
+  await page.waitForFunction(() => backend.timers[1].task_paused);
+  assert.match(await page.locator('.reminder-card[data-id="water"] .time-remaining').innerText(), /暂停/);
+  await pressGlobal(page);
+  await page.waitForFunction(() => backend.paused);
+  await pressGlobal(page);
+  await page.waitForFunction(() => !backend.paused);
+  assert.deepEqual(await page.evaluate(() => backend.timers.map(t => t.task_paused)), [false, true]);
+  await pressGlobal(page, 'task:water');
+  await page.waitForFunction(() => !backend.timers[1].task_paused);
+  await page.locator('[data-toggle-id="water"]').click();
+  assert.deepEqual(await page.evaluate(() => backend.shortcuts), ['control+alt+KeyP']);
+  await page.locator('[data-toggle-id="water"]').click();
+  assert.deepEqual(await page.evaluate(() => backend.shortcuts), ['control+alt+KeyP', 'control+alt+KeyW']);
+});
+
+test('removing a custom task removes only its shortcut', async t => {
+  const page = await openMain(t, {
+    tasks: [{ id: 'custom', title: 'Walk', enabled: true, interval: 30, icon: 'bell' }],
+    shortcuts: { enabled: true, bindings: { toggle: 'alt+KeyP', 'task:custom': 'alt+Digit1', 'task:missing': 'alt+Digit2' } },
+  });
+  assert.deepEqual(await page.evaluate(() => backend.shortcuts), ['alt+KeyP', 'alt+Digit1']);
+  await page.locator('.remove-btn[data-id="custom"]').click();
+  assert.deepEqual(await page.evaluate(() => backend.shortcuts), ['alt+KeyP']);
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.settings).shortcuts.bindings), { toggle: 'alt+KeyP' });
+});
+
+for (const method of ['button', 'shortcut']) {
+  test(`break ${method} pauses without counting a completion or losing the next queued reminder`, async t => {
+    const page = await openMain(t, method === 'shortcut' ? { shortcuts } : {});
+    await startBreak(page);
+    await page.evaluate(() => window.__HEALTH_REMINDER_HANDLE_TRIGGER__({ id: 'eye' }));
+    await page.clock.runFor(500);
+    if (method === 'button') {
+      assert.equal(await page.locator('.lock-actions kbd').count(), 0);
+      await page.locator('#lockPauseBtn').click();
+    } else {
+      assert.equal(await page.locator('.lock-actions kbd').count(), 3);
+      await pressGlobal(page);
+    }
+    await page.waitForFunction(() => !backend.session && backend.paused);
+    await page.clock.runFor(1000);
+    assert.equal(await page.evaluate(() => backend.session), null);
+    assert.equal(await page.evaluate(() => localStorage.getItem('reminder_stats')), null);
+    assert.deepEqual(await page.evaluate(() => backend.resets), []);
+    await page.locator('#pauseBtn').click();
+    await page.waitForFunction(() => !backend.paused && backend.session);
+    assert.deepEqual(await page.evaluate(() => backend.session.taskIds), ['eye']);
+  });
+}
+
+test('a pause requested while the break opens is applied once to that session', async t => {
+  const page = await openMain(t, { shortcuts });
+  await page.evaluate(() => {
+    backend.waitForLock = new Promise(resolve => { backend.finishEntering = resolve; });
+    window.__HEALTH_REMINDER_HANDLE_TRIGGER__({ id: 'sit' });
+  });
+  await page.waitForFunction(() => backend.session);
+  await pressGlobal(page);
+  await page.evaluate(() => backend.finishEntering(1));
+  await page.waitForFunction(() => !backend.session && backend.paused);
+  await page.clock.fastForward(61_000);
+  assert.deepEqual(await page.evaluate(() => backend.resets), []);
+  assert.equal(await page.evaluate(() => backend.paused), true);
+});
+
+test('force rest blocks pause and early unlock, but snooze still follows the task settings', async t => {
+  const page = await openMain(t, { shortcuts, lockScreenEnabled: true });
+  await startBreak(page);
+  assert.equal(await page.locator('#lockPauseBtn, #unlockBtn').count(), 0);
+  await pressGlobal(page);
+  await page.keyboard.press('Control+Alt+u', { delay: 10 });
+  await page.clock.runFor(3500);
+  assert.equal(await page.evaluate(() => backend.paused), false);
+  await page.keyboard.press('Control+Alt+s');
+  await page.waitForFunction(() => !backend.session);
+  assert.deepEqual(await page.evaluate(() => backend.snoozed), [
+    { taskId: 'sit', minutes: 5 }, { taskId: 'water', minutes: 5 },
+  ]);
+  assert.deepEqual(await page.evaluate(() => backend.resets), []);
+});
+
+test('lock hotkeys respect snooze limit, hold time, release and window blur', async t => {
+  const page = await openMain(t, { shortcuts, maxSnoozeCount: 0 });
+  await startBreak(page, { remaining: 90 });
+  assert.equal(await page.locator('#lockSnoozeBtn').count(), 0);
+  await page.keyboard.press('Control+Alt+s');
+  assert.deepEqual(await page.evaluate(() => backend.snoozed), []);
+  await page.keyboard.down('Control');
+  await page.keyboard.down('Alt');
+  await page.keyboard.down('u');
+  await page.clock.runFor(2900);
+  await page.keyboard.up('u');
+  await page.clock.runFor(200);
+  await page.keyboard.down('u');
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await page.clock.runFor(3100);
+  assert.equal(await page.evaluate(() => !!backend.session), true);
+  await page.keyboard.up('u');
+  await page.keyboard.down('u');
+  await page.clock.runFor(3100);
+  await page.waitForFunction(() => !backend.session);
+  assert.deepEqual(await page.evaluate(() => backend.resets), ['sit']);
+});
+
+test('a break dismisses shortcut recording and still accepts the normal completion key', async t => {
+  const page = await openMain(t, { shortcuts, autoUnlock: false, language: 'en-US' });
+  await page.locator('#shortcutSettingsBtn').click();
+  await page.locator('[data-action="unlock"]').click();
+  await startBreak(page);
+  assert.equal(await page.locator('#shortcutDialog[open]').count(), 0);
+  await page.clock.fastForward(61_000);
+  await page.keyboard.press('Control+Alt+s');
+  assert.deepEqual(await page.evaluate(() => backend.snoozed), []);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => !backend.session);
+  assert.deepEqual(await page.evaluate(() => backend.resets), ['sit', 'water']);
+});
+
 test('a stalled merge lookup cannot block the triggering reminder', async t => {
   const page = await openMain(t);
   await page.evaluate(() => {

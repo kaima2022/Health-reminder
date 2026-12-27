@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="#下载与安装"><img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-334155?style=flat" alt="支持 Windows、macOS 和 Linux"></a>
-  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.9.5-1677de?style=flat" alt="版本 1.9.5"></a>
+  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.10.0-1677de?style=flat" alt="版本 1.10.0"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-087f72?style=flat" alt="MIT 许可证"></a>
 </p>
 
@@ -35,7 +35,7 @@
 ### 1. 真的能让你休息
 
 - 到了休息时间，所有屏幕都会显示全屏倒计时，哪怕应用已收进托盘。
-- 休息多久由你决定。开启强制休息模式，还能隐藏紧急解锁按钮。
+- 休息多久由你决定。临时有事可以一键暂停，开启强制休息模式后会禁用暂停和紧急解锁。
 
 ### 2. 贴心不打扰
 
@@ -99,6 +99,11 @@ npm run tauri dev
 
 <details>
 <summary>版本记录</summary>
+
+### v1.10.0 (2026-12-27)
+
+- 新增可选的全局快捷键（[#32](https://github.com/kaima2022/Health-reminder/issues/32)）。在「系统设置 → 快捷键」中，可以为全部提醒和单个任务分别设置暂停与继续的组合键。默认关闭。
+- 休息时点「暂停全部提醒」即可退出全屏，本次不计入完成次数。推迟和长按 3 秒紧急解锁也能用快捷键操作。强制休息模式下仍无法提前解锁或暂停。
 
 ### v1.9.5 (2026-12-21)
 

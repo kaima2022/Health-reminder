@@ -31,17 +31,13 @@ jobs:
 
           ### 本次更新
 
-          - 修复暂停后重置计时、系统锁屏与手动暂停重叠时，倒计时被额外延长的问题。
-          - 合并提醒时跳过已暂停或推迟的任务。提前合并的定点提醒在原定时间不会再次弹出。
-          - 修复在主窗口更改设置时，悬浮窗的尺寸、字号和所选任务被覆盖的问题。
-          - 修复英文休息倒计时的单位显示。副屏窗口连续创建失败 3 次后，应用会等待 5 分钟，在下次休息时重试。
+          - 新增可选的全局快捷键（[#32](https://github.com/kaima2022/Health-reminder/issues/32)）。在「系统设置 → 快捷键」中，可以为全部提醒和单个任务分别设置暂停与继续的组合键。默认关闭。
+          - 休息时点「暂停全部提醒」即可退出全屏，本次不计入完成次数。推迟和长按 3 秒紧急解锁也能用快捷键操作。强制休息模式下仍无法提前解锁或暂停。
 
           ### What's changed
 
-          - Fixed extended countdowns after resetting a paused timer or locking the computer during a manual pause.
-          - Paused and snoozed tasks are excluded from merged breaks. Daily reminders included early in a break no longer repeat at their scheduled time.
-          - Changing preferences in the main window now preserves the floating timer’s size, text scale, and selected task.
-          - Fixed English countdown units across displays. After three failed attempts to open a secondary window, the app retries on the first break after a five-minute cooldown.
+          - Added optional global shortcuts ([#32](https://github.com/kaima2022/Health-reminder/issues/32)). Open **System Settings → Keyboard shortcuts** to assign a pause and resume shortcut to all reminders or to individual tasks. Shortcuts are off by default.
+          - **Pause all reminders** leaves full screen without counting the break as completed. You can also assign shortcuts to snooze or hold for three seconds to unlock. Force Rest Mode blocks early unlock and pause.
 
           ### 安装包 · Downloads
 

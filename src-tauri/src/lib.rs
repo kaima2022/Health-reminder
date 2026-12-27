@@ -17,6 +17,8 @@ use tauri::{
 use tauri_plugin_notification::NotificationExt;
 use url::form_urlencoded;
 
+mod shortcuts;
+
 // ============= 跨平台空闲检测 =============
 
 /// 获取系统空闲时间（秒）
@@ -182,6 +184,7 @@ const LOCK_HEARTBEAT_TIMEOUT: Duration = Duration::from_secs(30);
 struct LockSession {
     windows: Vec<WebviewWindow>,
     task_ids: Vec<String>,
+    strict_mode: bool,
     deadline: LockDeadline,
     expired: bool,
     restore_main: bool,
@@ -894,6 +897,34 @@ mod tests {
     }
 
     #[test]
+    fn pause_from_lock_rearms_merged_tasks_and_preserves_other_countdowns() {
+        let start = Instant::now();
+        let mut state = TimerState::new();
+        state.lock_screen_start = Some(start);
+        state.lock_screen_active = true;
+        for (id, elapsed) in [("sit", 1200), ("water", 1180), ("eye", 10)] {
+            let mut timer = interval_timer(20, start - Duration::from_secs(elapsed));
+            timer.triggered = id == "sit";
+            state.tasks.insert(id.into(), timer);
+        }
+        freeze_active_timers(&mut state, start);
+        let now = start + Duration::from_secs(5);
+        pause_from_lock(&mut state, &["sit".into(), "water".into()], now);
+        assert!(state.paused && !state.lock_screen_active);
+        assert!(!state.tasks["sit"].triggered);
+        assert_eq!(state.tasks["sit"].frozen_remaining, Some(1200));
+        assert_eq!(state.tasks["water"].frozen_remaining, Some(1200));
+        assert_eq!(state.tasks["eye"].frozen_remaining, Some(1190));
+        let resume = now + Duration::from_secs(50);
+        state.set_paused(false, resume);
+        assert_eq!(state.tasks["sit"].reset_time, resume);
+        assert_eq!(
+            state.tasks["eye"].reset_time,
+            resume - Duration::from_secs(10)
+        );
+    }
+
+    #[test]
     fn pending_triggers_are_deduplicated_and_acknowledged_by_task() {
         let mut state = TimerState::new();
         let sit_payload = TaskTriggeredPayload {
@@ -1324,34 +1355,24 @@ fn timer_is_paused() -> bool {
 }
 
 #[tauri::command]
-fn timer_pause_task(task_id: String) {
+fn timer_toggle_task_pause(task_id: String) {
     let mut state = get_timer_state().lock().unwrap();
-    let now = state.timer_now(Instant::now());
-    if let Some(timer) = state.tasks.get_mut(&task_id) {
-        if timer.config.enabled && timer.disabled_at.is_none() {
-            freeze_timer_countdown(timer, now);
-            timer.disabled_at = Some(now);
-        }
+    if state.lock_screen_active {
+        return;
     }
-}
-
-#[tauri::command]
-fn timer_resume_task(task_id: String) {
-    let mut state = get_timer_state().lock().unwrap();
     let now = state.timer_now(Instant::now());
     let keep_frozen = state.frozen();
-    if let Some(timer) = state.tasks.get_mut(&task_id) {
-        if timer.config.enabled {
-            if let Some(disabled_at) = timer.disabled_at {
-                let disabled_duration = now.duration_since(disabled_at);
-                timer.reset_time += disabled_duration;
-                timer.disabled_at = None;
-                if keep_frozen {
-                    freeze_timer_countdown(timer, now);
-                } else {
-                    clear_timer_freeze(timer);
-                }
+    if let Some(timer) = state.tasks.get_mut(&task_id).filter(|t| t.config.enabled) {
+        if let Some(disabled_at) = timer.disabled_at.take() {
+            timer.reset_time += now.saturating_duration_since(disabled_at);
+            if keep_frozen {
+                freeze_timer_countdown(timer, now);
+            } else {
+                clear_timer_freeze(timer);
             }
+        } else {
+            freeze_timer_countdown(timer, now);
+            timer.disabled_at = Some(now);
         }
     }
 }
@@ -1520,6 +1541,16 @@ fn resume_after_lock_screen(state: &mut TimerState, now: Instant) {
         );
     }
     state.lock_screen_active = false;
+}
+
+fn pause_from_lock(state: &mut TimerState, task_ids: &[String], now: Instant) {
+    resume_after_lock_screen(state, now);
+    // Start a fresh cycle for the interrupted reminders only. Hold all other
+    // countdowns where they were when the break started.
+    for id in task_ids {
+        reset_task_timer(state, id, now);
+    }
+    state.set_paused(true, now);
 }
 
 fn recover_lock_timers(state: &mut TimerState, task_ids: &[String], now: Instant) {
@@ -1987,7 +2018,7 @@ fn watch_lock_mode(app: &AppHandle, pending: &Arc<AtomicBool>, enforce_windows: 
         log_lock_error(format_args!("lock session {generation} expired"));
         let app_for_main = app.clone();
         if let Err(error) = app.run_on_main_thread(move || {
-            if finish_lock_mode(&app_for_main, generation) {
+            if finish_lock_mode(&app_for_main, generation, false) {
                 let _ = app_for_main.emit_to("main", "lock-session-expired", generation);
             }
         }) {
@@ -2887,6 +2918,7 @@ fn enter_lock_mode(
         lock.session = Some(LockSession {
             windows: Vec::new(),
             task_ids,
+            strict_mode: task.strict_mode,
             deadline: LockDeadline {
                 heartbeat: now + LOCK_HEARTBEAT_TIMEOUT,
                 auto_unlock: auto_unlock.then(|| {
@@ -2939,21 +2971,34 @@ fn lock_screen_heartbeat(state: State<LockState>, generation: u64) -> bool {
 }
 
 #[tauri::command]
-fn exit_lock_mode(app: AppHandle, generation: u64) {
-    finish_lock_mode(&app, generation);
+fn exit_lock_mode(app: AppHandle, generation: u64, pause: bool) -> bool {
+    finish_lock_mode(&app, generation, pause)
 }
 
-fn finish_lock_mode(app: &AppHandle, generation: u64) -> bool {
+fn finish_lock_mode(app: &AppHandle, generation: u64, pause: bool) -> bool {
     let state = app.state::<LockState>();
     let session = {
         let mut lock = state.0.lock().unwrap();
         if lock.generation != generation {
             return false;
         }
+        if pause
+            && lock
+                .session
+                .as_ref()
+                .is_some_and(|s| s.strict_mode || s.expired)
+        {
+            return false;
+        }
         let Some(session) = lock.session.take() else {
             return false;
         };
-        resume_after_lock_screen(&mut get_timer_state().lock().unwrap(), Instant::now());
+        let mut timers = get_timer_state().lock().unwrap();
+        if pause {
+            pause_from_lock(&mut timers, &session.task_ids, Instant::now());
+        } else {
+            resume_after_lock_screen(&mut timers, Instant::now());
+        }
         session
     };
     for window in session.windows {
@@ -3014,13 +3059,13 @@ pub fn run() {
             update_tray_language,
             enter_lock_mode,
             exit_lock_mode,
+            shortcuts::set_global_shortcuts,
             pause_playing_media_sessions,
             sync_tasks,
             timer_pause,
             timer_resume,
             timer_is_paused,
-            timer_pause_task,
-            timer_resume_task,
+            timer_toggle_task_pause,
             timer_reset_task,
             timer_reset_all,
             timer_snooze_task,
@@ -3032,6 +3077,7 @@ pub fn run() {
             set_idle_threshold,
             get_idle_threshold,
         ])
+        .manage(shortcuts::RegisteredShortcuts::default())
         .manage(TrayState(Mutex::new(None)))
         .manage(FloatingState(Mutex::new(false)))
         .manage(FloatingRevealState(Arc::new(Mutex::new(
