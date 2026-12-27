@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://github.com/kaima2022/Health-reminder/releases/latest">
-    <img src="./src-tauri/icons/128x128@2x.png" width="88" alt="Health Reminder app icon">
+    <img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@v1.10.0/src-tauri/icons/128x128@2x.png" width="88" alt="Health Reminder app icon">
   </a>
 </p>
 
@@ -24,8 +24,8 @@
 <p align="center">
   <a href="#demo">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/hero-en-dark.webp">
-      <img src="./docs/screenshots/hero-en-light.webp" width="100%" alt="Built-in reminders and a custom task alongside a full-screen countdown for an eye break.">
+      <source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@v1.10.0/docs/screenshots/hero-en-dark.webp">
+      <img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@v1.10.0/docs/screenshots/hero-en-light.webp" width="100%" alt="Built-in reminders and a custom task alongside a full-screen countdown for an eye break.">
     </picture>
   </a>
 </p>
@@ -51,7 +51,7 @@
 
 <p align="center">
   <a href="./docs/media/demo-en.mp4?raw=true">
-    <img src="./docs/media/demo-en.webp" width="800" alt="Set reminders to stand up every 30 minutes and drink water at 10:30 and 15:30. Change the floating timer’s color, width and text size, hide it at the screen edge, hover to reveal it, and see a full-screen water reminder.">
+    <img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@v1.10.0/docs/media/demo-en.webp" width="800" alt="Play the 30-second demo of scheduling, the floating timer and full-screen reminders">
   </a>
 </p>
 

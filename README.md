@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://github.com/kaima2022/Health-reminder/releases/latest">
-    <img src="./src-tauri/icons/128x128@2x.png" width="88" alt="Health Reminder 应用图标">
+    <img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@v1.10.0/src-tauri/icons/128x128@2x.png" width="88" alt="Health Reminder 应用图标">
   </a>
 </p>
 
@@ -24,8 +24,8 @@
 <p align="center">
   <a href="#演示">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/hero-zh-dark.webp">
-      <img src="./docs/screenshots/hero-zh-light.webp" width="100%" alt="左侧是内置提醒和自定义任务，右侧是护眼休息的全屏倒计时">
+      <source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@v1.10.0/docs/screenshots/hero-zh-dark.webp">
+      <img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@v1.10.0/docs/screenshots/hero-zh-light.webp" width="100%" alt="左侧是内置提醒和自定义任务，右侧是护眼休息的全屏倒计时">
     </picture>
   </a>
 </p>
@@ -51,7 +51,7 @@
 
 <p align="center">
   <a href="./docs/media/demo-zh.mp4?raw=true">
-    <img src="./docs/media/demo-zh.webp" width="800" alt="设置每隔 30 分钟起身活动，每天 10:30 和 15:30 喝水。调整悬浮窗配色、宽度和字号，演示贴边收起、悬停展开和全屏喝水提醒。">
+    <img src="https://cdn.jsdelivr.net/gh/kaima2022/Health-reminder@v1.10.0/docs/media/demo-zh.webp" width="800" alt="播放 30 秒演示，查看任务设置、悬浮窗和全屏提醒">
   </a>
 </p>
 
