@@ -97,7 +97,7 @@ npm run tauri dev
 
 </details>
 
-<details>
+<details open>
 <summary>版本记录</summary>
 
 ### v1.10.0 (2026-12-27)

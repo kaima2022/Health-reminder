@@ -97,7 +97,7 @@ Use `npm run tauri build -- --no-bundle` to build the executable locally. Run `n
 
 </details>
 
-<details>
+<details open>
 <summary>Version history</summary>
 
 ### v1.10.0 (2026-12-27)
