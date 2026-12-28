@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="#下载与安装"><img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-334155?style=flat" alt="支持 Windows、macOS 和 Linux"></a>
-  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.10.0-1677de?style=flat" alt="版本 1.10.0"></a>
+  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.11.0-1677de?style=flat" alt="版本 1.11.0"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-087f72?style=flat" alt="MIT 许可证"></a>
 </p>
 
@@ -126,6 +126,13 @@ npm run tauri dev
 
 <details open>
 <summary>版本记录</summary>
+
+### v1.11.0 (2026-12-28)
+
+- 在「系统设置 → 配置迁移」中导入或导出任务、快捷键和偏好设置。开机自启、更新代理、提示音文件和背景图片沿用本机设置。
+- 快捷键操作后会显示 2 秒提示。支持显示或隐藏主窗口和悬浮窗，按住暂停键 3 秒可重置对应计时。
+- 拖动任务卡片即可排序。托盘菜单同步显示启用的任务、剩余时间和已设置的快捷键。
+- 休息页可以分别设置淡入和淡出时长，设为 0 即可关闭。感谢 [#33](https://github.com/kaima2022/Health-reminder/issues/33) 的建议。
 
 ### v1.10.0 (2026-12-27)
 

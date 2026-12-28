@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="#installation"><img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-334155?style=flat" alt="Windows, macOS and Linux"></a>
-  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.10.0-1677de?style=flat" alt="Version 1.10.0"></a>
+  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.11.0-1677de?style=flat" alt="Version 1.11.0"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-087f72?style=flat" alt="MIT license"></a>
 </p>
 
@@ -126,6 +126,13 @@ Use `npm run tauri build -- --no-bundle` to build the executable locally. Run `n
 
 <details open>
 <summary>Version history</summary>
+
+### v1.11.0 (2026-12-28)
+
+- Import and export tasks, shortcuts and preferences under **System Settings → Transfer settings**. Login startup, update proxy, sound files and background images stay local.
+- Shortcuts now show a two-second confirmation. Toggle the main window or floating timer, or hold a pause shortcut for three seconds to reset the corresponding timers.
+- Drag tasks to reorder them. The tray menu follows that order and shows enabled tasks, remaining time and assigned shortcuts.
+- Set separate fade-in and fade-out times for the break screen. Set either to zero to turn it off. Thanks for the suggestions in [#33](https://github.com/kaima2022/Health-reminder/issues/33).
 
 ### v1.10.0 (2026-12-27)
 
