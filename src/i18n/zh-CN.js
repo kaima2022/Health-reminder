@@ -160,7 +160,12 @@ export default {
     enableMerge: '合并任务',
     enableMergeDesc: '当一个任务触发时，将临近的任务提前合并一起休息',
     mergeThreshold: '合并阈值',
-    mergeThresholdDesc: '剩余时间小于此值的任务将被合并',
+    mergeThresholdDesc: '剩余时间不超过此值的任务将被合并',
+    mergeDurationStrategy: '休息时长策略',
+    mergeDuration: {
+      first: '按最先触发的任务（默认）',
+      longest: '按时长最长的任务',
+    },
     idleThreshold: '空闲检测阈值',
     idleThresholdDesc: '超过此时间无操作视为空闲',
     idleThresholdDescIdle: '超过此时间无操作视为空闲 (当前空闲中)',

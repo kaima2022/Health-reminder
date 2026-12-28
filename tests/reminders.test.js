@@ -93,6 +93,125 @@ for (const [name, water, include] of [
   });
 }
 
+const mergeTasks = [
+  { id: 'sit', title: 'Stand up', icon: 'sit', interval: 45, enabled: true, lockDuration: 120, snoozeMinutes: 5 },
+  { id: 'eye', title: 'Rest eyes', icon: 'eye', interval: 20, enabled: true, lockDuration: 20, snoozeMinutes: 2 },
+];
+
+async function startEyeBreak(page, otherTimers = []) {
+  await page.evaluate(async others => {
+    backend.timers = [
+      { id: 'eye', enabled: true, remaining: 0 },
+      { id: 'sit', enabled: true, remaining: 30 },
+      ...others,
+    ];
+    await window.__HEALTH_REMINDER_HANDLE_TRIGGER__({ id: 'eye' });
+  }, otherTimers);
+  return page.evaluate(() => backend.session);
+}
+
+test('a merged eye break uses the first task by default, even when the list starts with a longer task', async t => {
+  const page = await openMain(t, { tasks: mergeTasks });
+  const { taskIds, task } = await startEyeBreak(page);
+  assert.deepEqual(taskIds, ['eye', 'sit']);
+  assert.equal(task.duration, 20);
+  await page.clock.fastForward(20_000);
+  await page.waitForFunction(() => !backend.session);
+  assert.deepEqual(await page.evaluate(() => backend.resets), taskIds);
+});
+
+test('the longest merged break shares a two-minute deadline and progress ring across both screens', async t => {
+  const main = await openMain(t, { tasks: mergeTasks, mergeDurationStrategy: 'longest' });
+  const { taskIds, task } = await startEyeBreak(main);
+  assert.deepEqual(taskIds, ['eye', 'sit']);
+  assert.equal(task.duration, 120);
+  assert.equal(task.ends_at - (await main.evaluate(() => Date.now())), 120_000);
+  assert.equal(task.icon, 'eye');
+  assert.equal(task.snooze_minutes, 2);
+  const other = await main.context().newPage();
+  await other.goto('/?mode=lock_slave&' + new URLSearchParams(task));
+  await other.locator('.lock-screen.show').waitFor();
+  await main.clock.fastForward(60_000);
+  for (const page of [main, other]) {
+    assert.equal(await page.locator('.lock-seconds').innerText(), '1:00');
+    const offset = await page.locator('.lock-timer-ring .progress').evaluate(el => parseFloat(el.style.strokeDashoffset));
+    assert.equal(offset, 282.5);
+  }
+  assert.deepEqual(await main.evaluate(() => backend.resets), []);
+  await main.clock.fastForward(60_000);
+  await main.waitForFunction(() => !backend.session);
+  assert.deepEqual(await main.evaluate(() => backend.resets), taskIds);
+});
+
+test('only eligible reminders affect the longest duration and snooze still follows the trigger', async t => {
+  const extra = ['daily', 'paused', 'snoozed', 'disabled', 'later'].map(id => ({
+    id, title: id, icon: 'bell', interval: 10, enabled: true, lockDuration: 300,
+  }));
+  Object.assign(extra[0], { scheduleType: 'daily', dailyTimes: ['10:01'], lockDuration: 180 });
+  const page = await openMain(t, { tasks: [...mergeTasks, ...extra], mergeDurationStrategy: 'longest' });
+  const { taskIds, task } = await startEyeBreak(page, [
+    { id: 'daily', enabled: true, remaining: 60 },
+    { id: 'paused', enabled: true, remaining: 20, task_paused: true },
+    { id: 'snoozed', enabled: true, remaining: 10, snoozed: true },
+    { id: 'disabled', enabled: false, remaining: 0 },
+    { id: 'later', enabled: true, remaining: 61 },
+  ]);
+  assert.deepEqual(taskIds, ['eye', 'sit', 'daily']);
+  assert.equal(task.duration, 180);
+  await page.locator('#lockSnoozeBtn').click();
+  await page.waitForFunction(() => !backend.session);
+  assert.deepEqual(await page.evaluate(() => backend.snoozed), taskIds.map(taskId => ({ taskId, minutes: 2 })));
+  assert.deepEqual(await page.evaluate(() => backend.resets), []);
+});
+
+test('disabling merge hides the strategy and a short task still gets its own duration', async t => {
+  const page = await openMain(t, { tasks: mergeTasks, mergeDurationStrategy: 'longest', enableMerge: false });
+  assert.equal(await page.locator('[name="mergeDurationStrategy"]').count(), 0);
+  const { taskIds, task } = await startEyeBreak(page);
+  assert.deepEqual(taskIds, ['eye']);
+  assert.equal(task.duration, 20);
+});
+
+test('the strategy survives toggling, restart and settings transfers, including legacy backups', async t => {
+  const page = await openMain(t, { language: 'en-US', theme: 'dark' });
+  await page.setViewportSize({ width: 420, height: 720 });
+  const first = page.getByRole('radio', { name: 'First reminder to trigger (default)' });
+  const longest = page.getByRole('radio', { name: 'Longest break among merged tasks' });
+  assert.equal(await first.isChecked(), true);
+  await longest.check();
+  await page.locator('#enableMergeToggle').click();
+  assert.equal(await longest.count(), 0);
+  await page.locator('#enableMergeToggle').click();
+  await page.reload();
+  await page.waitForFunction(() => backend.ready);
+  assert.equal(await longest.isChecked(), true);
+  await page.locator('#exportConfig').click();
+  const backup = await page.evaluate(() => JSON.parse(backend.exported));
+  assert.equal(backup.settings.mergeDurationStrategy, 'longest');
+  await page.evaluate(() => { backend.approve = true; });
+  for (const value of [undefined, 'longest', 'invalid']) {
+    backup.settings.mergeDurationStrategy = value;
+    await page.evaluate(data => { backend.imported = data; }, JSON.stringify(backup));
+    await page.locator('#importConfig').click();
+    if (value === 'invalid') await page.locator('.toast-message.warning').waitFor();
+    assert.equal(await (value ? longest : first).isChecked(), true);
+  }
+});
+
+test('the longest option never shortens the first task and uses its own manual confirmation deadline', async t => {
+  const page = await openMain(t, { tasks: mergeTasks, mergeDurationStrategy: 'longest', autoUnlock: false });
+  await page.evaluate(async () => {
+    backend.timers = [{ id: 'eye', enabled: true, remaining: 10 }];
+    await window.__HEALTH_REMINDER_HANDLE_TRIGGER__({ id: 'sit' });
+  });
+  assert.equal(await page.evaluate(() => backend.session.task.duration), 120);
+  await page.clock.fastForward(119_000);
+  assert.equal(await page.locator('#confirmBtn').count(), 0);
+  await page.clock.fastForward(1000);
+  await page.locator('#confirmBtn').click();
+  assert.deepEqual(await page.evaluate(() => backend.resets), ['sit', 'eye']);
+});
+
 const shortcuts = {
   enabled: true,
   bindings: {

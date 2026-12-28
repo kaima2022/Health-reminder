@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="#installation"><img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-334155?style=flat" alt="Windows, macOS and Linux"></a>
-  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.11.0-1677de?style=flat" alt="Version 1.11.0"></a>
+  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.11.1-1677de?style=flat" alt="Version 1.11.1"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-087f72?style=flat" alt="MIT license"></a>
 </p>
 
@@ -126,6 +126,11 @@ Use `npm run tauri build -- --no-bundle` to build the executable locally. Run `n
 
 <details open>
 <summary>Version history</summary>
+
+### v1.11.1 (2026-12-28)
+
+- Under **Advanced Settings → Merge Tasks**, choose a **Merged break duration** ([#34](https://github.com/kaima2022/Health-reminder/issues/34)). The first reminder still sets the duration by default. You can now use the longest break among merged tasks.
+- For example, if a 20-second eye break triggers first and a 120-second stand-up break joins it, the longest option gives you one 120-second break. Merge eligibility and snooze rules stay the same.
 
 ### v1.11.0 (2026-12-28)
 

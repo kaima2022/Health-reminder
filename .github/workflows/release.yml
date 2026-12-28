@@ -31,17 +31,13 @@ jobs:
 
           ### 本次更新
 
-          - 在「系统设置 → 配置迁移」中导入或导出任务、快捷键和偏好设置。开机自启、更新代理、提示音文件和背景图片沿用本机设置。
-          - 快捷键操作后会显示 2 秒提示。支持显示或隐藏主窗口和悬浮窗，按住暂停键 3 秒可重置对应计时。
-          - 拖动任务卡片即可排序。托盘菜单同步显示启用的任务、剩余时间和已设置的快捷键。
-          - 休息页可以分别设置淡入和淡出时长，设为 0 即可关闭。感谢 [#33](https://github.com/kaima2022/Health-reminder/issues/33) 的建议。
+          - 「高级设置 → 合并任务」新增「休息时长策略」（[#34](https://github.com/kaima2022/Health-reminder/issues/34)）。默认沿用最先触发的任务时长，也可选择「按时长最长的任务」。
+          - 例如，20 秒的护眼休息先触发，随后合并 120 秒的久坐休息。选择最长时长后，两项共用一次 120 秒的休息。合并范围和推迟规则保持不变。
 
           ### What's changed
 
-          - Import and export tasks, shortcuts and preferences under **System Settings → Transfer settings**. Login startup, update proxy, sound files and background images stay local.
-          - Shortcuts now show a two-second confirmation. Toggle the main window or floating timer, or hold a pause shortcut for three seconds to reset the corresponding timers.
-          - Drag tasks to reorder them. The tray menu follows that order and shows enabled tasks, remaining time and assigned shortcuts.
-          - Set separate fade-in and fade-out times for the break screen. Set either to zero to turn it off. Thanks for the suggestions in [#33](https://github.com/kaima2022/Health-reminder/issues/33).
+          - Under **Advanced Settings → Merge Tasks**, choose a **Merged break duration** ([#34](https://github.com/kaima2022/Health-reminder/issues/34)). The first reminder still sets the duration by default. You can now use the longest break among merged tasks.
+          - For example, if a 20-second eye break triggers first and a 120-second stand-up break joins it, the longest option gives you one 120-second break. Merge eligibility and snooze rules stay the same.
 
           ### 安装包 · Downloads
 

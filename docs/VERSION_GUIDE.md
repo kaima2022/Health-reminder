@@ -4,13 +4,15 @@ This document lists all the locations where the application version number needs
 
 ## Version Number Policy
 
-Health Reminder follows semantic versioning:
+Health Reminder uses three version numbers. Choose the highest level that applies to the release.
 
 | Version Part | Use When |
 |--------------|----------|
 | `MAJOR` | A release changes data/config compatibility or drops platform support. |
-| `MINOR` | A release adds user-facing features, such as a new reminder mode or floating-window capability. |
-| `PATCH` | A release fixes bugs, improves reliability, updates release tooling, or polishes existing behavior. |
+| `MINOR` | A release adds a substantial new capability, such as global shortcuts or settings transfer. |
+| `PATCH` | A release adds a small option to an existing feature, fixes bugs, improves reliability, updates release tooling, or polishes existing behavior. |
+
+For example, v1.11.1 adds a choice of break duration to the existing Merge Tasks feature while keeping the default behavior. Only the last number changes.
 
 Documentation-only changes do not need a version bump or release tag.
 

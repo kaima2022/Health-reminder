@@ -33,11 +33,11 @@ A CSP change that only allows `'self'` can look safer but still break existing d
 
 ## Versioning Policy
 
-Health Reminder uses semantic versioning:
+Follow the [project versioning policy](./docs/VERSION_GUIDE.md#version-number-policy).
 
 - `MAJOR` for incompatible config/data or platform changes.
-- `MINOR` for user-facing features.
-- `PATCH` for bug fixes, reliability fixes, release fixes, and small polish.
+- `MINOR` for substantial new capabilities.
+- `PATCH` for small additions to existing features, bug fixes, reliability fixes, release fixes, and polish.
 
 Documentation-only changes do not need a new app version or release tag. Never reuse an existing release tag; if a released build is wrong, publish a new patch version.
 

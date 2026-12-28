@@ -59,6 +59,7 @@ const DEFAULT_SETTINGS = {
   maxSnoozeCount: 1,   // 最大推迟次数
   enableMerge: true,  // 是否合并临近任务
   mergeThreshold: 60,  // 合并阈值（秒）
+  mergeDurationStrategy: 'first',
   language: 'zh-CN',   // 界面语言
   lockScreenBgImage: '',  // 锁屏背景图片路径
   theme: 'light',      // 主题设置
@@ -1648,7 +1649,6 @@ async function init() {
     const endsAt = Number(urlParams.get('ends_at')) || Date.now() + duration * 1000;
 
     // Parse slave settings
-    settings.lockDuration = duration;
     settings.strictMode = urlParams.get('strict_mode') === 'true';
     settings.allowStrictSnooze = urlParams.get('allow_strict_snooze') === 'true';
     settings.maxSnoozeCount = parseInt(urlParams.get('max_snooze_count') || '1');
@@ -1663,6 +1663,7 @@ async function init() {
     lockScreenState = {
       active: true,
       generation: Number(urlParams.get('generation')),
+      duration,
       fadeIn: fadeTime(urlParams.get('fade_in_ms')),
       fadeOut: fadeTime(urlParams.get('fade_out_ms')),
       remaining: Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)),
@@ -2013,6 +2014,7 @@ async function loadSettings() {
   }
   normalizeFloatingSettings();
   settings.shortcuts = normalizeShortcuts(settings.shortcuts, settings.tasks);
+  if (settings.mergeDurationStrategy !== 'longest') settings.mergeDurationStrategy = 'first';
   settings.lockFadeInMs = fadeTime(settings.lockFadeInMs);
   settings.lockFadeOutMs = fadeTime(settings.lockFadeOutMs);
   
@@ -2150,7 +2152,7 @@ function applyTheme(theme) {
 }
 
 
-async function getNearbyTaskIds(triggerId) {
+async function getNearbyTasks(triggerId) {
   // A task can be paused from the floating window between countdown events.
   const updates = await Promise.race([
     invoke('get_countdowns'),
@@ -2159,9 +2161,7 @@ async function getNearbyTaskIds(triggerId) {
   const eligible = new Set(updates
     .filter(info => info.enabled && !info.task_paused && !info.snoozed && info.remaining <= settings.mergeThreshold)
     .map(info => info.id));
-  return settings.tasks
-    .filter(task => task.enabled && task.id !== triggerId && eligible.has(task.id))
-    .map(task => task.id);
+  return settings.tasks.filter(task => task.enabled && task.id !== triggerId && eligible.has(task.id));
 }
 
 async function triggerNotification(task) {
@@ -2171,15 +2171,15 @@ async function triggerNotification(task) {
   if (document.activeElement && typeof document.activeElement.blur === 'function') {
     document.activeElement.blur();
   }
-  const lockDuration = getTaskLockDuration(task);
+  const firstDuration = getTaskLockDuration(task);
   const mergedIds = [task.id];
   const autoUnlock = !!settings.autoUnlock;
   const session = {
     active: true,
     generation: null,
-    fadeIn: Math.min(settings.lockFadeInMs, lockDuration * 1000),
+    duration: firstDuration,
     fadeOut: settings.lockFadeOutMs,
-    remaining: lockDuration,
+    remaining: firstDuration,
     task: { ...task },
     strictMode: !!settings.lockScreenEnabled,
     allowStrictSnooze: true,
@@ -2201,15 +2201,23 @@ async function triggerNotification(task) {
     new Promise(resolve => setTimeout(resolve, 800)),
   ]);
   if (settings.enableMerge) {
-    const nearby = await getNearbyTaskIds(task.id).catch(error => {
+    const nearby = await getNearbyTasks(task.id).catch(error => {
       console.error('Failed to check nearby reminders', error);
       return [];
     });
-    mergedIds.push(...nearby);
+    // Keep the original trigger for the icon, snooze rules and task order.
+    for (const candidate of nearby) {
+      mergedIds.push(candidate.id);
+      if (settings.mergeDurationStrategy === 'longest') {
+        session.duration = Math.max(session.duration, getTaskLockDuration(candidate));
+      }
+    }
   }
+  session.remaining = session.duration;
+  session.fadeIn = Math.min(settings.lockFadeInMs, session.duration * 1000);
   const displayTitle = getMergedDisplayTitle(mergedIds);
   notifySystem(displayTitle, getTaskDisplayDesc(task), { showToast: false }).catch(console.error);
-  const endsAt = Date.now() + lockDuration * 1000;
+  const endsAt = Date.now() + session.duration * 1000;
   try {
     document.body.classList.add('resting');
     document.getElementById('app').style.opacity = session.fadeIn ? '0' : '1';
@@ -2222,7 +2230,7 @@ async function triggerNotification(task) {
         title: displayTitle,
         language: getLocale(),
         desc: getMergedDisplayDesc(mergedIds),
-        duration: lockDuration,
+        duration: session.duration,
         ends_at: endsAt,
         fade_in_ms: session.fadeIn,
         fade_out_ms: session.fadeOut,
@@ -2405,8 +2413,7 @@ function updateLockScreenTimer() {
   }
 
   if (progressEl) {
-    // 使用任务级别的锁屏时长，如果没有则使用全局设置
-    const total = getTaskLockDuration(lockScreenState.task);
+    const total = lockScreenState.duration;
     const remaining = Math.max(0, Math.floor(Number(lockScreenState.remaining) || 0));
     const offset = 565 * (1 - remaining / total);
     progressEl.style.strokeDashoffset = offset;
@@ -3283,6 +3290,17 @@ function renderFullUI() {
             <span class="input-unit">${t('time.seconds')}</span>
           </div>
         </div>
+
+        ${settings.enableMerge ? `
+        <div class="setting-row merge-duration" role="radiogroup" aria-labelledby="mergeDurationLabel">
+          <span id="mergeDurationLabel">${t('settings.mergeDurationStrategy')}</span>
+          ${['first', 'longest'].map(strategy => `
+            <label>
+              <input type="radio" name="mergeDurationStrategy" value="${strategy}" ${settings.mergeDurationStrategy === strategy ? 'checked' : ''}>
+              ${t('settings.mergeDuration.' + strategy)}
+            </label>
+          `).join('')}
+        </div>` : ''}
 
         <div class="setting-row">
           <div class="setting-info">
@@ -4280,6 +4298,17 @@ function bindEvents() {
       }
     });
   }
+
+  document.querySelectorAll('input[name="mergeDurationStrategy"]').forEach(input => {
+    input.addEventListener('change', async () => {
+      const previous = settings.mergeDurationStrategy;
+      settings.mergeDurationStrategy = input.value;
+      if (!await saveSettings() && settings.mergeDurationStrategy === input.value) {
+        settings.mergeDurationStrategy = previous;
+        showMessage('warning', t('config.writeFailed'));
+      }
+    });
+  });
 
   const maxSnoozeCountInput = document.getElementById('maxSnoozeCountInput');
   if (maxSnoozeCountInput) {

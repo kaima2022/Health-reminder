@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="#下载与安装"><img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-334155?style=flat" alt="支持 Windows、macOS 和 Linux"></a>
-  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.11.0-1677de?style=flat" alt="版本 1.11.0"></a>
+  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.11.1-1677de?style=flat" alt="版本 1.11.1"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-087f72?style=flat" alt="MIT 许可证"></a>
 </p>
 
@@ -126,6 +126,11 @@ npm run tauri dev
 
 <details open>
 <summary>版本记录</summary>
+
+### v1.11.1 (2026-12-28)
+
+- 「高级设置 → 合并任务」新增「休息时长策略」（[#34](https://github.com/kaima2022/Health-reminder/issues/34)）。默认沿用最先触发的任务时长，也可选择「按时长最长的任务」。
+- 例如，20 秒的护眼休息先触发，随后合并 120 秒的久坐休息。选择最长时长后，两项共用一次 120 秒的休息。合并范围和推迟规则保持不变。
 
 ### v1.11.0 (2026-12-28)
 

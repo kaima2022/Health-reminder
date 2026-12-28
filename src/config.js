@@ -26,6 +26,7 @@ const choices = {
   language: ['zh-CN', 'en-US'],
   theme: ['light', 'dark'],
   lockMediaMode: ['none', 'video', 'all'],
+  mergeDurationStrategy: ['first', 'longest'],
   floatingWindowMode: ['nextReminder', 'customCountdown'],
   floatingWindowTheme: ['blue', 'green', 'teal', 'slate', 'transparent', 'custom'],
 };

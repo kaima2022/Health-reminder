@@ -160,7 +160,12 @@ export default {
     enableMerge: 'Merge Tasks',
     enableMergeDesc: 'Proactively merge upcoming tasks to rest together when a task triggers',
     mergeThreshold: 'Merge Threshold',
-    mergeThresholdDesc: 'Tasks with remaining time less than this will be merged',
+    mergeThresholdDesc: 'Include reminders due within this many seconds',
+    mergeDurationStrategy: 'Merged break duration',
+    mergeDuration: {
+      first: 'First reminder to trigger (default)',
+      longest: 'Longest break among merged tasks',
+    },
     idleThreshold: 'Idle Detection Threshold',
     idleThresholdDesc: 'Considered idle after this duration of inactivity',
     idleThresholdDescIdle: 'Considered idle after this duration of inactivity (Currently Idle)',

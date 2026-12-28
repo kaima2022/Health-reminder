@@ -34,7 +34,9 @@ Reminders fill all your screens. The countdown ends automatically by default. To
 
 Under **Advanced Settings → Break screen fades**, set the fade-in and fade-out times separately from 0 to 5 seconds. Set either time to 0 to turn that transition off.
 
-Enable **Merge Tasks** to group nearby reminders. With a 60-second threshold, a water reminder due 30 seconds after a stand-up reminder joins the same break.
+Enable **Merge Tasks** under **System Settings → Advanced Settings** to group reminders due within the threshold. **Merged break duration** uses the first reminder by default. Choose **Longest break among merged tasks** to use the longest duration instead.
+
+For example, a 20-second eye break starts 30 seconds before a 120-second stand-up break is due. With a 60-second threshold, the two reminders share one break. It lasts 20 seconds by default or 120 seconds with the longest option. Snoozing still uses the eye break’s snooze time.
 
 <p align="center">
   <img src="./screenshots/preferences-en.png" width="370" alt="Advanced settings for automatic unlock, idle detection and merging tasks">
