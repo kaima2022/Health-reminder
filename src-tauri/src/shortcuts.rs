@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
@@ -60,11 +60,22 @@ pub(crate) fn set_global_shortcuts(
     app: AppHandle,
     state: State<RegisteredShortcuts>,
     shortcuts: Vec<String>,
+    hints: Option<HashMap<String, String>>,
 ) -> Result<(), String> {
     if window.label() != "main" {
         return Err("main window required".into());
     }
     let wanted = parse_shortcuts(shortcuts)?;
+    register_keys(&app, &state, wanted)?;
+    super::tray_menu::set_hints(&app, hints.unwrap_or_default());
+    Ok(())
+}
+
+fn register_keys(
+    app: &AppHandle,
+    state: &RegisteredShortcuts,
+    wanted: HashSet<Shortcut>,
+) -> Result<(), String> {
     let mut current = state.0.lock().unwrap();
     if *current == wanted {
         return Ok(());
@@ -77,9 +88,14 @@ pub(crate) fn set_global_shortcuts(
     {
         let plugin = tauri_plugin_global_shortcut::Builder::new()
             .with_handler(|app, shortcut, event| {
-                if event.state == ShortcutState::Pressed {
-                    let _ = app.emit_to("main", "global-shortcut", shortcut.to_string());
-                }
+                let _ = app.emit_to(
+                    "main",
+                    "global-shortcut",
+                    serde_json::json!({
+                        "key": shortcut.to_string(),
+                        "pressed": event.state == ShortcutState::Pressed,
+                    }),
+                );
             })
             .build();
         app.plugin(plugin).map_err(|e| e.to_string())?;

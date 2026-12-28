@@ -81,6 +81,23 @@ export default {
   },
 
   shortcuts: {
+    main: '显示 / 隐藏主窗口',
+    floating: '显示 / 隐藏悬浮窗',
+    hold: '轻按暂停键可暂停或继续，按住 3 秒可重置对应计时。',
+    mainShown: '已显示主窗口',
+    mainHidden: '主窗口已收进托盘',
+    floatShown: '已显示悬浮窗',
+    floatHidden: '已隐藏悬浮窗',
+    paused: '已暂停全部提醒',
+    resumed: '已继续全部提醒',
+    pauseTask: '已暂停 · {name}',
+    resumeTask: '已继续 · {name}',
+    resetTask: '已重置 · {name}',
+    resetAll: '已重置全部计时',
+    snoozed: '已推迟 {minutes} 分钟',
+    unlocked: '已紧急解锁',
+    restricted: '休息期间无法执行此操作',
+    actionFailed: '操作未完成，请重试',
     title: '快捷键',
     configure: '设置',
     enable: '启用快捷键',
@@ -104,7 +121,25 @@ export default {
   },
 
   // 设置
+  config: {
+    title: '配置迁移',
+    desc: '用 JSON 文件备份或迁移任务、快捷键和偏好设置',
+    export: '导出',
+    import: '导入',
+    confirm: '导入 {count} 个任务并替换现有任务、快捷键和偏好设置？本机的开机自启、更新代理、提示音文件和背景图片会保留。',
+    exported: '配置已导出',
+    imported: '已导入配置，共 {count} 个任务',
+    invalid: '配置文件无效或版本不受支持，原设置已保留',
+    readFailed: '无法读取配置文件',
+    writeFailed: '无法保存配置，请检查文件权限',
+    tooLarge: '配置文件不能超过 2 MB',
+    activeFile: '请选择其他位置，避免覆盖正在使用的配置',
+  },
   settings: {
+    fade: '休息页渐变',
+    fadeDesc: '单位为秒，设为 0 即关闭',
+    lockFadeInMs: '淡入',
+    lockFadeOutMs: '淡出',
     title: '系统设置',
     lockScreen: '强制休息模式',
     lockScreenDesc: '休息时禁用紧急解锁和暂停，推迟次数仍按设置执行',
@@ -175,6 +210,7 @@ export default {
 
   // 任务卡片
   taskCard: {
+    reorder: '拖动排序，或用上下方向键移动',
     preNotify: '预告',
     schedule: '调度',
     intervalSchedule: '间隔',

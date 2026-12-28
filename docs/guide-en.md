@@ -20,9 +20,19 @@ Select **Interval** in the task settings and enter the number of minutes on the 
 
 Click the gear to set the advance warning, snooze time, and break duration. Reminders still appear when the app is in the tray.
 
+## Reorder tasks and transfer settings
+
+Drag the six dots on the left of a task card, or focus the handle and press ↑ or ↓. **Reset Single Task** in the tray follows this order and shows only enabled tasks with their remaining times. Moving a task keeps its countdown intact.
+
+Choose **System Settings → Transfer settings → Export**. Copy the JSON file to the new device, choose **Import**, check the task count and confirm. You can also import a previous `settings.json`. Export the current settings first if you want to keep a backup.
+
+The backup includes tasks, their order, shortcuts and preferences. Statistics and active countdowns stay on the original device. Login startup, update proxy, custom sound file and background image stay local. A shortcut conflict stops the import and leaves the existing settings in place.
+
 ## When a reminder is due
 
 Reminders fill all your screens. The countdown ends automatically by default. To confirm when you are ready, turn off **Auto Unlock After Countdown** in **System Settings → Advanced Settings**.
+
+Under **Advanced Settings → Break screen fades**, set the fade-in and fade-out times separately from 0 to 5 seconds. Set either time to 0 to turn that transition off.
 
 Enable **Merge Tasks** to group nearby reminders. With a 60-second threshold, a water reminder due 30 seconds after a stand-up reminder joins the same break.
 
@@ -38,6 +48,8 @@ Go to **System Settings → Keyboard shortcuts → Set up** and check **Enable s
 
 - **All reminders** use one shortcut to pause and resume, for example `Ctrl + Alt + P`. It works in other apps. During a normal break, press it once to leave full screen and pause all reminders.
 - **Individual tasks**, including custom tasks, can each have their own pause and resume shortcut. Disabling a task releases its shortcut until you enable it again.
+- **Reset timers** by holding the pause shortcut for three seconds. The global shortcut resets all timers. A task shortcut resets just that timer. Paused timers stay paused and daily schedules keep their original times.
+- **Main window and floating timer** each have their own show/hide shortcut. The tray menu lists assigned keys. A message near the bottom of the screen confirms each action for about two seconds.
 - **Snooze and emergency unlock** work only on the break screen. Snooze respects the configured duration and limit. Hold the unlock shortcut for three seconds. When manual confirmation is on, press Enter or Space to confirm a finished break.
 
 Global shortcuts work on Windows, macOS and Linux with X11. Avoid combinations you use for editing. If a shortcut is already in use, choose another and save again.

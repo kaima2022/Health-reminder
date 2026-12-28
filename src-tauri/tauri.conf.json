@@ -19,7 +19,7 @@
         "resizable": false,
         "center": true,
         "decorations": true,
-        "transparent": false,
+        "transparent": true,
         "visible": false
       }
     ],

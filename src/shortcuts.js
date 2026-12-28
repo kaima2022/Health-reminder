@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { t } from './i18n/index.js';
 
 // Keep the native shortcut parser's canonical order. Use physical key codes
@@ -21,7 +22,7 @@ export function formatShortcut(key) {
 export function normalizeShortcuts(config, tasks) {
   const bindings = {};
   const seen = new Set();
-  for (const action of ['toggle', 'snooze', 'unlock', ...tasks.map(task => 'task:' + task.id)]) {
+  for (const action of ['toggle', 'main', 'floating', 'snooze', 'unlock', ...tasks.map(task => 'task:' + task.id)]) {
     const key = config?.bindings?.[action];
     if (typeof key === 'string' && keyPattern.test(key) && !seen.has(key)) {
       bindings[action] = key;
@@ -33,16 +34,19 @@ export function normalizeShortcuts(config, tasks) {
 
 // Only global actions reserve OS keys. Rest controls use the focused break page.
 export async function registerShortcuts(config, tasks) {
-  const shortcuts = [];
+  const global = {};
   if (config.enabled) {
-    if (config.bindings.toggle) shortcuts.push(config.bindings.toggle);
-    for (const task of tasks) {
-      const key = config.bindings['task:' + task.id];
-      if (task.enabled && key) shortcuts.push(key);
+    const actions = ['toggle', 'main', 'floating', ...tasks.filter(task => task.enabled).map(task => 'task:' + task.id)];
+    for (const action of actions) {
+      const key = config.bindings[action];
+      if (key) global[action] = key;
     }
   }
+  const shortcuts = Object.values(global);
+  const hints = Object.fromEntries(Object.entries(global).map(([action, key]) => [action, formatShortcut(key)]));
+  cancelShortcutPresses();
   try {
-    await invoke('set_global_shortcuts', { shortcuts });
+    await invoke('set_global_shortcuts', { shortcuts, hints });
   } catch (key) {
     throw new Error(shortcuts.includes(key)
       ? t('shortcuts.unavailable', { key: formatShortcut(key) })
@@ -51,19 +55,74 @@ export async function registerShortcuts(config, tasks) {
 }
 
 let editor = null;
+const held = new Map();
+
+export function cancelShortcutPresses() {
+  for (const press of held.values()) clearTimeout(press.timer);
+  held.clear();
+}
+
+// A tap and a three-second hold are mutually exclusive. Resolve taps on key-up
+// so even an uninterrupted hold never transiently pauses or resumes anything.
+export function dispatchShortcut({ key, pressed }, config, perform) {
+  if (!key || !config.enabled) return;
+  const pending = held.get(key);
+  if (!pressed) {
+    if (!pending) return;
+    held.delete(key);
+    clearTimeout(pending.timer);
+    if (!pending.done) return perform(pending.action, performance.now() - pending.start >= 3000);
+    return;
+  }
+  if (pending) return;
+  if (editor) {
+    editor.record(key);
+    return;
+  }
+  const action = Object.keys(config.bindings).find(id => config.bindings[id] === key);
+  if (!action) return;
+  const instant = action === 'main' || action === 'floating';
+  const press = { start: performance.now(), action, done: instant };
+  held.set(key, press);
+  if (instant) return perform(action, false);
+  press.timer = setTimeout(() => {
+    press.done = true;
+    perform(action, true);
+  }, 3000);
+}
+
+export function notifyShortcut(text) {
+  return invoke('show_shortcut_notice', { text }).catch(error => console.warn('Shortcut feedback failed', error));
+}
+
+export async function initShortcutNotice() {
+  document.body.classList.add('shortcut-notice');
+  const label = document.getElementById('app');
+  label.setAttribute('role', 'status');
+  let current = 0;
+  let timeout;
+  const show = async ({ serial, text }) => {
+    if (serial <= current) return;
+    current = serial;
+    clearTimeout(timeout);
+    label.textContent = text;
+    await invoke('set_notice_visible', { serial, visible: true });
+    if (serial !== current) return;
+    timeout = setTimeout(() => {
+      invoke('set_notice_visible', { serial, visible: false }).catch(console.error);
+    }, 2000);
+  };
+  await listen('shortcut-notice', event => show(event.payload).catch(console.error));
+  await show(await invoke('current_shortcut_notice'));
+}
 
 export function closeShortcutEditor() {
   editor?.dialog.close();
   editor = null;
 }
 
-export function captureGlobalShortcut(key) {
-  if (!editor) return false;
-  editor.record(key);
-  return true;
-}
-
 export function openShortcutEditor(config, tasks, onSave, initialError) {
+  cancelShortcutPresses();
   const draft = { ...config.bindings };
   const dialog = document.createElement('dialog');
   dialog.id = 'shortcutDialog';
@@ -74,6 +133,7 @@ export function openShortcutEditor(config, tasks, onSave, initialError) {
       <label><input id="shortcutEnabled" type="checkbox"> ${t('shortcuts.enable')}</label>
     </header>
     <p class="shortcut-help">${t('shortcuts.help', { meta: labels.super })}</p>
+    <p class="shortcut-hold">${t('shortcuts.hold')}</p>
     <fieldset>
       <h3>${t('shortcuts.global')}</h3>
       <div id="shortcutGlobal"></div>
@@ -144,6 +204,8 @@ export function openShortcutEditor(config, tasks, onSave, initialError) {
   }
 
   addRow('#shortcutGlobal', 'toggle', t('shortcuts.toggle'));
+  addRow('#shortcutGlobal', 'main', t('shortcuts.main'));
+  addRow('#shortcutGlobal', 'floating', t('shortcuts.floating'));
   for (const task of tasks) addRow('#shortcutTasks', 'task:' + task.id, task.title);
   addRow('#shortcutBreak', 'snooze', t('shortcuts.snooze'));
   addRow('#shortcutBreak', 'unlock', t('lockScreen.emergencyUnlock'));

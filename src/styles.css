@@ -199,6 +199,7 @@ body {
   margin-bottom: 24px;
 }
 .reminder-card {
+  position: relative;
   background: var(--bg-card);
   border-radius: 12px;
   border: 1px solid var(--border);
@@ -227,7 +228,41 @@ body {
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 16px 20px;
+  padding: 16px 16px 16px 26px;
+}
+
+.task-grip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 25px;
+  height: 94px;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  cursor: grab;
+  touch-action: none;
+}
+
+.task-grip::before {
+  content: "";
+  display: block;
+  margin: auto;
+  width: 10px;
+  height: 18px;
+  background: radial-gradient(circle, currentColor 1.4px, transparent 1.6px) 0 0 / 5px 6px;
+  opacity: .6;
+}
+
+.task-grip:hover, .task-grip:focus-visible {
+  color: var(--primary);
+}
+
+.reminder-card.moving {
+  transition: none;
+  border-color: var(--primary);
+  z-index: 5;
+  box-shadow: 0 8px 24px #0002;
 }
 
 .reminder-card .progress-mini {
@@ -768,6 +803,57 @@ body {
   height: 48px;
 }
 
+.setting-row.config-row, .setting-row.fade-row, .config-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.config-actions button {
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+
+.setting-row.fade-row > label {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-size: .75rem;
+}
+
+.fade-seconds {
+  padding: 5px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  width: 62px;
+}
+
+body.shortcut-notice {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: transparent;
+}
+
+body.shortcut-notice #app {
+  max-width: calc(100vw - 16px);
+  margin: 0;
+  padding: 11px 20px;
+  border: 1px solid #ffffff36;
+  border-radius: 16px;
+  background: rgba(22, 31, 47, .94);
+  color: white;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 22px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 4px 12px #0002;
+}
+
 #shortcutDialog {
   width: min(460px, calc(100vw - 28px));
   max-height: calc(100vh - 36px);
@@ -896,6 +982,14 @@ body {
   display: none;
 }
 
+body.resting {
+  background: transparent;
+}
+
+body.resting #app > :not(.lock-screen) {
+  visibility: hidden;
+}
+
 .lock-screen {
   position: fixed;
   top: 0;
@@ -912,7 +1006,6 @@ body {
   z-index: 2000;
   opacity: 0;
   visibility: hidden;
-  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
   pointer-events: auto;
   overscroll-behavior: none;
   touch-action: none;

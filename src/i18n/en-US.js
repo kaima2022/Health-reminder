@@ -82,6 +82,23 @@ export default {
 
   // Settings
   shortcuts: {
+    main: 'Show / hide main window',
+    floating: 'Show / hide floating timer',
+    hold: 'Tap a pause shortcut to pause or resume. Hold for 3 seconds to reset its timers.',
+    mainShown: 'Main window shown',
+    mainHidden: 'Main window hidden',
+    floatShown: 'Floating timer shown',
+    floatHidden: 'Floating timer hidden',
+    paused: 'All reminders paused',
+    resumed: 'All reminders resumed',
+    pauseTask: 'Paused · {name}',
+    resumeTask: 'Resumed · {name}',
+    resetTask: 'Reset · {name}',
+    resetAll: 'All timers reset',
+    snoozed: 'Snoozed for {minutes} minutes',
+    unlocked: 'Break unlocked',
+    restricted: 'This action is unavailable during a break',
+    actionFailed: 'Action failed. Please try again.',
     title: 'Keyboard shortcuts',
     configure: 'Set up',
     enable: 'Enable shortcuts',
@@ -104,7 +121,25 @@ export default {
     cancel: 'Cancel',
   },
 
+  config: {
+    title: 'Transfer settings',
+    desc: 'Back up or move tasks, shortcuts and preferences as JSON',
+    export: 'Export',
+    import: 'Import',
+    confirm: 'Import {count} tasks and replace your tasks, shortcuts and preferences? This device will keep its login settings, update proxy, sound file and background image.',
+    exported: 'Settings exported',
+    imported: 'Settings and {count} tasks imported',
+    invalid: 'Invalid or unsupported file. Your settings are unchanged.',
+    readFailed: 'Could not read the settings file',
+    writeFailed: 'Could not save settings. Check file permissions.',
+    tooLarge: 'Settings files cannot exceed 2 MB',
+    activeFile: 'Choose another location to avoid overwriting your current settings',
+  },
   settings: {
+    fade: 'Break screen fades',
+    fadeDesc: 'Seconds. Use 0 to turn off.',
+    lockFadeInMs: 'Fade in',
+    lockFadeOutMs: 'Fade out',
     title: 'System Settings',
     lockScreen: 'Force Rest Mode',
     lockScreenDesc: 'Disables early unlock and pause during breaks. Your snooze limit still applies.',
@@ -175,6 +210,7 @@ export default {
 
   // Task card
   taskCard: {
+    reorder: 'Drag to reorder or use the Up and Down arrow keys',
     preNotify: 'Pre-notify',
     schedule: 'Schedule',
     intervalSchedule: 'Interval',

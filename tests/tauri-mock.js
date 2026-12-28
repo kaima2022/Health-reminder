@@ -11,6 +11,10 @@ const backend = window.backend = {
   resets: [],
   paused: false,
   shortcuts: [],
+  notices: [],
+  resetAllCount: 0,
+  mainVisible: true,
+  noticeVisibility: [],
   snoozed: [],
   session: null,
   ready: false,
@@ -37,8 +41,22 @@ mockIPC((command, args) => {
       break;
     case 'plugin:updater|check': return null;
     case 'timer_is_paused': return backend.paused;
-    case 'timer_pause': backend.paused = true; break;
+    case 'timer_pause':
+      if (backend.pauseBlocked) return backend.pauseBlocked.then(() => { backend.paused = true; });
+      backend.paused = true;
+      break;
     case 'timer_resume': backend.paused = false; break;
+    case 'timer_reset_all': backend.resetAllCount++; break;
+    case 'toggle_main_window':
+      backend.mainVisible = !backend.mainVisible;
+      return backend.mainVisible;
+    case 'hide_floating_window': backend.floatingVisible = false; break;
+    case 'show_floating_window': backend.floatingVisible = true; break;
+    case 'show_shortcut_notice': backend.notices.push(args.text); break;
+    case 'current_shortcut_notice':
+      backend.ready = true;
+      return { serial: 1, text: 'First' };
+    case 'set_notice_visible': backend.noticeVisibility.push(args); break;
     case 'timer_toggle_task_pause': {
       const timer = backend.timers.find(timer => timer.id === args.taskId);
       if (timer?.enabled) timer.task_paused = !timer.task_paused;
@@ -47,10 +65,23 @@ mockIPC((command, args) => {
     case 'set_global_shortcuts':
       if (args.shortcuts.includes(backend.occupied)) return Promise.reject(backend.occupied);
       backend.shortcuts = args.shortcuts;
+      backend.hints = args.hints;
       break;
     case 'was_started_silent':
     case 'plugin:autostart|is_enabled': return false;
     case 'load_settings': return localStorage.getItem('settings');
+    case 'export_settings':
+      backend.exported = args.data;
+      return !backend.cancelExport;
+    case 'import_settings': return backend.imported ?? null;
+    case 'plugin:dialog|ask':
+      backend.prompt = args.message;
+      return !!backend.approve;
+    case 'set_idle_threshold':
+      if (args.seconds === backend.invalidThreshold) return Promise.reject('Unavailable');
+      backend.idleThreshold = args.seconds;
+      break;
+    case 'update_tray_language': backend.trayLanguage = args.language; break;
     case 'save_settings':
       if (backend.writeFailed) return Promise.reject('Settings file is read-only');
       localStorage.setItem('settings', args.settings);

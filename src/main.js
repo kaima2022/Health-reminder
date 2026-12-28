@@ -6,13 +6,16 @@ import { enable, disable, isEnabled } from '@tauri-apps/plugin-autostart';
 import { isPermissionGranted, requestPermission } from '@tauri-apps/plugin-notification';
 import { check } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
-import { open as openDialog } from '@tauri-apps/plugin-dialog';
+import { ask, open as openDialog } from '@tauri-apps/plugin-dialog';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { t, setLocale, getLocale, getSupportedLocales, detectLocale } from './i18n/index.js';
 import {
-  captureGlobalShortcut, closeShortcutEditor, formatShortcut, normalizeShortcuts,
+  cancelShortcutPresses, closeShortcutEditor, dispatchShortcut, formatShortcut, normalizeShortcuts,
+  initShortcutNotice, notifyShortcut,
   openShortcutEditor, registerShortcuts, shortcutFromEvent,
 } from './shortcuts.js';
+import { parseConfig, serializeConfig } from './config.js';
+import { bindTaskOrder } from './task-order.js';
 
 const ICONS = {
   sit: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"></path><path d="M12 6v6l4 2"></path></svg>`,
@@ -36,14 +39,16 @@ const DEFAULT_TASKS = [
   { id: 'eye', title: '护眼提醒', desc: '让眼睛休息一下，看看远处~', interval: 20, enabled: true, icon: 'eye', lockDuration: 60, autoResetOnIdle: true, preNotificationSeconds: 5, snoozeMinutes: 2, scheduleType: 'interval', dailyTimes: [] }
 ];
 
-let settings = {
+const DEFAULT_SETTINGS = {
   shortcuts: { enabled: false, bindings: {} },
-  tasks: [...DEFAULT_TASKS],
+  tasks: DEFAULT_TASKS,
   soundEnabled: true,
   customSoundPath: '',
   autoStart: false,
   silentAutoStart: true,
   lockScreenEnabled: false,
+  lockFadeInMs: 400,
+  lockFadeOutMs: 300,
   lockMediaMode: 'none',
   lockDuration: 20,
   idleThreshold: 300,  // 空闲阈值，秒，默认 5 分钟
@@ -74,6 +79,9 @@ let settings = {
   updateProxyUrl: '',
 };
 
+let settings = structuredClone(DEFAULT_SETTINGS);
+let configBusy = false;
+let applyingConfig = false;
 let countdowns = {};  // 现在由后端事件更新
 let countdownTotals = {};
 let snoozedStatus = {}; // 推迟状态
@@ -85,6 +93,7 @@ let stats = {
 let taskPausedStatus = {};
 let isPaused = false;
 let shortcutError = '';
+let shortcutActions = Promise.resolve();
 let isIdle = false;  // 当前是否处于空闲状态
 let workStartTime = Date.now();
 let activePopup = null;
@@ -780,7 +789,7 @@ async function startFloatingRevealWatch(edge, metrics, restore, dockBounds = nul
 }
 
 async function recoverFloatingHiddenState() {
-  if (!settings.floatingWindowAutoHide || floatingAutoHideState.hidden) return;
+  if (!settings.floatingWindowEnabled || !settings.floatingWindowAutoHide || floatingAutoHideState.hidden) return;
   const metrics = await getFloatingWindowMetrics().catch(() => null);
   const dock = inferHiddenFloatingDock(metrics);
   if (!metrics || !dock) return;
@@ -1072,7 +1081,7 @@ async function checkFloatingRevealEdge() {
 }
 
 function scheduleFloatingAutoHide() {
-  if (!settings.floatingWindowAutoHide) return;
+  if (!settings.floatingWindowEnabled || !settings.floatingWindowAutoHide) return;
   if (floatingDragState) return;
   if (floatingAutoHideTimer) return;
   floatingAutoHideTimer = window.setTimeout(async () => {
@@ -1089,10 +1098,11 @@ function scheduleFloatingAutoHide() {
 
 async function ensureFloatingAutoHideState() {
   clearFloatingAutoHideTimer();
-  if (!settings.floatingWindowAutoHide && floatingAutoHideState.hidden) {
+  const enabled = settings.floatingWindowEnabled && settings.floatingWindowAutoHide;
+  if (!enabled && floatingAutoHideState.hidden) {
     await revealFloatingWindowFromEdge().catch(console.error);
   }
-  if (!settings.floatingWindowAutoHide) {
+  if (!enabled) {
     floatingAutoHideState = { edge: null, hidden: false };
     setFloatingHiddenUiState(false);
     invoke('stop_floating_reveal_watch').catch(() => {});
@@ -1105,8 +1115,8 @@ async function ensureFloatingAutoHideState() {
 }
 
 // 同步任务配置到后端
-async function syncTasksToBackend() {
-  const tasksForBackend = settings.tasks.map(task => ({
+function backendTasks() {
+  return settings.tasks.map(task => ({
     id: task.id,
     title: getTaskDisplayTitle(task),
     desc: getTaskDisplayDesc(task),
@@ -1117,7 +1127,10 @@ async function syncTasksToBackend() {
     schedule_type: task.scheduleType || 'interval',
     daily_times: Array.isArray(task.dailyTimes) ? task.dailyTimes : []
   }));
-  await invoke('sync_tasks', { tasks: tasksForBackend }).catch(console.error);
+}
+
+async function syncTasksToBackend() {
+  await invoke('sync_tasks', { tasks: backendTasks() }).catch(console.error);
 }
 
 function extractDialogPath(selected) {
@@ -1369,10 +1382,10 @@ async function refreshCountdownsFromBackend(options = {}) {
 
 async function applyPauseState(paused, options = {}) {
   const { broadcast = true, render = true, fromLock = false } = options;
-  isPaused = paused;
   if (!fromLock) {
-    await invoke(paused ? 'timer_pause' : 'timer_resume').catch(console.error);
+    await invoke(paused ? 'timer_pause' : 'timer_resume');
   }
+  isPaused = paused;
   await refreshCountdownsFromBackend({ render: false }).catch(console.error);
   invoke('update_pause_menu', { paused: isPaused }).catch(() => {});
   if (broadcast) {
@@ -1454,6 +1467,21 @@ async function syncFloatingWindow() {
   emit('settings-updated', settings).catch(() => {});
 }
 
+async function setFloatingEnabled(enabled) {
+  const previous = settings.floatingWindowEnabled;
+  settings.floatingWindowEnabled = enabled;
+  try {
+    await invoke(enabled ? 'show_floating_window' : 'hide_floating_window');
+    if (!await saveSettings()) throw new Error('Could not save window settings');
+  } catch (error) {
+    settings.floatingWindowEnabled = previous;
+    await syncFloatingWindow();
+    throw error;
+  } finally {
+    renderFullUI();
+  }
+}
+
 async function handleTriggeredTask(task) {
   if (!task || !task.id) return false;
   const existing = triggerHandlingPromises.get(task.id);
@@ -1469,7 +1497,7 @@ async function handleTriggeredTask(task) {
 }
 
 async function handleTriggeredTaskOnce(task) {
-  if (isPaused) return false;
+  if (isPaused || applyingConfig) return false;
   const now = Date.now();
   if (recentTriggeredTasks[task.id] && now - recentTriggeredTasks[task.id] < 5000) {
     return true;
@@ -1540,8 +1568,10 @@ window.__HEALTH_REMINDER_HANDLE_TRIGGER__ = async (task) => {
 };
 
 async function init() {
-  applyTheme(settings.theme); // 在加载设置后立即应用主题
   const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get('mode') === 'shortcut-notice') return initShortcutNotice();
+  if (urlParams.get('mode') === 'lock_slave') document.body.classList.add('resting');
+  applyTheme(settings.theme);
   installLockInputGuard();
   // Paint the main surface before any backend or permission call. The main
   // window is hidden for silent startup, but this also prevents a briefly
@@ -1632,6 +1662,9 @@ async function init() {
 
     lockScreenState = {
       active: true,
+      generation: Number(urlParams.get('generation')),
+      fadeIn: fadeTime(urlParams.get('fade_in_ms')),
+      fadeOut: fadeTime(urlParams.get('fade_out_ms')),
       remaining: Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)),
       task: task,
       strictMode: settings.strictMode,
@@ -1641,13 +1674,11 @@ async function init() {
       waitingConfirm: false,
     };
 
+    await listen('lock-fade-out', ({ payload }) => {
+      if (payload === lockScreenState.generation) fadeLock(false, lockScreenState.fadeOut);
+    });
     renderFullUI();
-
-    // 隐藏从属屏幕的解锁按钮
-    setTimeout(() => {
-      const btn = document.querySelector('.unlock-btn');
-      if (btn) btn.style.display = 'none';
-    }, 0);
+    fadeLock(true, lockScreenState.fadeIn);
 
     const lockInterval = setInterval(() => {
       lockScreenState.remaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
@@ -1700,7 +1731,14 @@ async function init() {
 
   // 同步任务到后端定时器
   await syncTasksToBackend();
-  await listen('global-shortcut', event => handleGlobalShortcut(event.payload).catch(console.error));
+  await listen('global-shortcut', event => dispatchShortcut(event.payload, settings.shortcuts, (action, held) => {
+    // Start measuring each key immediately but serialize its effect. Two quick
+    // taps must observe the result of the previous native toggle.
+    shortcutActions = shortcutActions.then(() => handleGlobalShortcut(action, held)).catch(console.error);
+  }));
+  await listen('toggle-floating', event => {
+    if (!lockScreenState.active) setFloatingEnabled(event.payload === false ? false : !settings.floatingWindowEnabled).catch(console.error);
+  });
   await syncShortcuts();
 
   // 同步空闲阈值到后端
@@ -1802,6 +1840,7 @@ async function init() {
   watchPauseState();
 
   await listen('system-locked', () => {
+    cancelShortcutPresses();
     invoke('timer_set_system_locked', { locked: true }).catch(console.error);
   });
 
@@ -1943,7 +1982,7 @@ async function loadSettings() {
       }
       settings = { ...settings, ...parsed };
       if (!Array.isArray(settings.tasks)) {
-        settings.tasks = [...DEFAULT_TASKS];
+        settings.tasks = structuredClone(DEFAULT_TASKS);
       }
       if (parsed.strictMode && !parsed.lockScreenEnabled) {
         settings.lockScreenEnabled = true;
@@ -1970,10 +2009,12 @@ async function loadSettings() {
     }
   } catch (e) {
     console.log('Using default settings');
-    settings.tasks = [...DEFAULT_TASKS];
+    settings.tasks = structuredClone(DEFAULT_TASKS);
   }
   normalizeFloatingSettings();
   settings.shortcuts = normalizeShortcuts(settings.shortcuts, settings.tasks);
+  settings.lockFadeInMs = fadeTime(settings.lockFadeInMs);
+  settings.lockFadeOutMs = fadeTime(settings.lockFadeOutMs);
   
   const savedStats = localStorage.getItem('reminder_stats');
   if (savedStats) {
@@ -1991,6 +2032,7 @@ async function loadSettings() {
 // Only the main window persists settings. A floating window can change its
 // size and selection, but its copy of all other preferences may be stale.
 function applyFloatingChanges(changes) {
+  if (applyingConfig) return;
   const { floatingWindowWidth, floatingWindowFontScale, floatingSelectedTaskId } = changes;
   if (Number.isFinite(floatingWindowWidth) && Number.isFinite(floatingWindowFontScale)) {
     settings.floatingWindowWidth = floatingWindowWidth;
@@ -2008,11 +2050,11 @@ function applyFloatingChanges(changes) {
   return saveSettings();
 }
 
-function saveSettings() {
+function saveSettings({ broadcast = true } = {}) {
   const snapshot = JSON.stringify(settings);
   const write = settingsWrite.then(async () => {
     await invoke('save_settings', { settings: snapshot });
-    if (settingsWrite === write) await emit('settings-updated', settings).catch(console.error);
+    if (broadcast && settingsWrite === write) await emit('settings-updated', settings).catch(console.error);
     return true;
   }).catch(error => {
     console.warn('Failed to save settings', error);
@@ -2027,6 +2069,80 @@ function saveStats() {
     date: new Date().toDateString(),
     stats: stats,
   }));
+}
+
+async function applyImportedSettings() {
+  applyTheme(settings.theme);
+  setLocale(settings.language);
+  await invoke('update_tray_language', { language: settings.language });
+  await invoke('set_idle_threshold', { seconds: settings.idleThreshold });
+  await invoke(settings.floatingWindowEnabled ? 'show_floating_window' : 'hide_floating_window');
+  await invoke('sync_tasks', { tasks: backendTasks() });
+  await refreshCountdownsFromBackend({ render: false });
+  await emit('settings-updated', settings);
+}
+
+async function transferConfig(importing) {
+  if (configBusy || lockScreenState.active) return;
+  configBusy = true;
+  let errorText = t(importing ? 'config.readFailed' : 'config.writeFailed');
+  try {
+    if (!importing) {
+      const data = serializeConfig(settings, DEFAULT_SETTINGS);
+      if (await invoke('export_settings', { data })) showMessage('success', t('config.exported'));
+      return;
+    }
+    const data = await invoke('import_settings');
+    if (data == null || lockScreenState.active) return;
+    errorText = t('config.invalid');
+    const next = parseConfig(data, settings, DEFAULT_SETTINGS);
+    const confirmed = await ask(t('config.confirm', { count: next.tasks.length }), {
+      title: t('config.import'), kind: 'warning',
+    });
+    if (!confirmed || lockScreenState.active) return;
+    await settingsWrite;
+    if (lockScreenState.active) return;
+    applyingConfig = true;
+    document.getElementById('app').inert = true;
+    const previous = settings;
+    errorText = t('config.writeFailed');
+    try {
+      await registerShortcuts(next.shortcuts, next.tasks);
+    } catch (error) {
+      showMessage('warning', error.message);
+      return;
+    }
+    settings = next;
+    const saved = await saveSettings({ broadcast: false });
+    try {
+      if (!saved) throw new Error('Import was not saved');
+      await applyImportedSettings();
+    } catch (error) {
+      settings = previous;
+      await syncShortcuts();
+      if (saved) {
+        await saveSettings({ broadcast: false });
+        await applyImportedSettings();
+      }
+      throw error;
+    }
+    shortcutError = '';
+    taskQueue = [];
+    recentTriggeredTasks = {};
+    for (const task of previous.tasks) {
+      if (settings.tasks.some(item => item.id === task.id)) continue;
+      for (const map of [countdowns, countdownTotals, snoozedStatus, taskPausedStatus]) delete map[task.id];
+    }
+    showMessage('success', t('config.imported', { count: settings.tasks.length }));
+  } catch (error) {
+    if (error === 'too_large') errorText = t('config.tooLarge');
+    if (error === 'active_settings') errorText = t('config.activeFile');
+    showMessage('warning', errorText);
+  } finally {
+    document.getElementById('app').inert = false;
+    applyingConfig = false;
+    configBusy = false;
+  }
 }
 
 function applyTheme(theme) {
@@ -2049,6 +2165,7 @@ async function getNearbyTaskIds(triggerId) {
 }
 
 async function triggerNotification(task) {
+  cancelShortcutPresses();
   closeShortcutEditor();
   playReminderSound().catch(console.error);
   if (document.activeElement && typeof document.activeElement.blur === 'function') {
@@ -2060,6 +2177,8 @@ async function triggerNotification(task) {
   const session = {
     active: true,
     generation: null,
+    fadeIn: Math.min(settings.lockFadeInMs, lockDuration * 1000),
+    fadeOut: settings.lockFadeOutMs,
     remaining: lockDuration,
     task: { ...task },
     strictMode: !!settings.lockScreenEnabled,
@@ -2092,6 +2211,8 @@ async function triggerNotification(task) {
   notifySystem(displayTitle, getTaskDisplayDesc(task), { showToast: false }).catch(console.error);
   const endsAt = Date.now() + lockDuration * 1000;
   try {
+    document.body.classList.add('resting');
+    document.getElementById('app').style.opacity = session.fadeIn ? '0' : '1';
     renderFullUI();
     session.generation = await invoke('enter_lock_mode', {
       taskIds: mergedIds,
@@ -2103,6 +2224,8 @@ async function triggerNotification(task) {
         desc: getMergedDisplayDesc(mergedIds),
         duration: lockDuration,
         ends_at: endsAt,
+        fade_in_ms: session.fadeIn,
+        fade_out_ms: session.fadeOut,
         icon: task.icon,
         strict_mode: session.strictMode,
         allow_strict_snooze: session.allowStrictSnooze,
@@ -2112,6 +2235,7 @@ async function triggerNotification(task) {
         bg_image: settings.lockScreenBgImage || ''
       }
     });
+    fadeLock(true, session.fadeIn);
   } catch (e) {
     finishLockScreenUI(session);
     throw e;
@@ -2133,6 +2257,7 @@ async function triggerNotification(task) {
   session.heartbeatTimer = setTimeout(sendHeartbeat, 5000);
 
   session.countdownTimer = setInterval(() => {
+    if (lockScreenEnding) return;
     session.remaining = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
     updateLockScreenTimer();
 
@@ -2145,7 +2270,30 @@ async function triggerNotification(task) {
       }
     }
   }, 1000);
-  if (session.pauseRequested) await endLockScreen('pause');
+  if (session.pauseRequested) await endLockScreen('pause', session.pauseFeedback);
+}
+
+function fadeTime(value) {
+  return Math.round(clampNumber(value, 0, 5000, 0));
+}
+
+function fadeLock(entering, duration) {
+  const root = document.getElementById('app');
+  if (entering) {
+    document.body.classList.add('resting');
+    root.style.opacity = duration ? '0' : '1';
+  }
+  // Flush the initial frame. The root survives re-rendering the confirm UI.
+  void root.offsetWidth;
+  root.style.transition = duration ? `opacity ${duration}ms linear` : 'none';
+  root.style.opacity = entering ? '1' : '0';
+}
+
+function clearLockFade() {
+  const root = document.getElementById('app');
+  root.style.removeProperty('transition');
+  root.style.removeProperty('opacity');
+  document.body.classList.remove('resting');
 }
 
 function showLockConfirm() {
@@ -2177,7 +2325,7 @@ async function snoozePopup() {
   renderFullUI();
 }
 
-async function endLockScreen(action = 'complete') {
+async function endLockScreen(action = 'complete', feedback = '') {
   const session = lockScreenState;
   if (!session.active || isLockSlaveWindow || lockScreenEnding) return;
   const pause = action === 'pause';
@@ -2185,7 +2333,10 @@ async function endLockScreen(action = 'complete') {
   if (action === 'snooze' && (session.waitingConfirm || snoozeRestriction())) return;
   if (session.generation == null) {
     // A global pause can arrive while the full-screen windows are opening.
-    if (pause) session.pauseRequested = true;
+    if (pause) {
+      session.pauseRequested = true;
+      session.pauseFeedback = feedback;
+    }
     return;
   }
   lockScreenEnding = true;
@@ -2193,6 +2344,12 @@ async function endLockScreen(action = 'complete') {
 
   try {
     const ids = session.mergedTaskIds;
+    if (session.fadeOut) {
+      emit('lock-fade-out', session.generation).catch(console.error);
+      fadeLock(false, session.fadeOut);
+      await new Promise(resolve => setTimeout(resolve, session.fadeOut));
+      if (!session.active || lockScreenState !== session) return;
+    }
     if (action === 'snooze') {
       await snoozeTasks(ids, session.task.snoozeMinutes || 5);
     } else if (!pause) {
@@ -2210,15 +2367,21 @@ async function endLockScreen(action = 'complete') {
       saveStats();
     }
     finishLockScreenUI(session);
+    if (feedback) notifyShortcut(feedback);
   } catch (error) {
     console.error('Failed to exit lock mode', error);
   } finally {
-    if (lockScreenState === session) lockScreenEnding = false;
+    if (lockScreenState === session) {
+      if (session.active) fadeLock(true, 0);
+      lockScreenEnding = false;
+    }
   }
 }
 
 function finishLockScreenUI(session) {
   if (lockScreenState !== session || !session.active) return;
+  cancelShortcutPresses();
+  clearLockFade();
   clearInterval(session.countdownTimer);
   clearTimeout(session.heartbeatTimer);
   cancelUnlockPress();
@@ -2297,8 +2460,12 @@ function handleLockKeyDown(event) {
   const key = shortcutFromEvent(event);
   const { snooze, unlock } = settings.shortcuts.bindings;
   if (key && key === snooze) {
-    endLockScreen('snooze');
+    const reason = snoozeRestriction();
+    if (reason) notifyShortcut(t(reason));
+    else endLockScreen('snooze', t('shortcuts.snoozed', { minutes: lockScreenState.task.snoozeMinutes || 5 }));
   } else if (key && key === unlock && !lockScreenState.unlockTimer) {
+    if (lockScreenState.strictMode) return notifyShortcut(t('shortcuts.restricted'));
+    notifyShortcut(t('lockScreen.emergencyUnlock'));
     startUnlockPress();
   }
 }
@@ -2371,7 +2538,7 @@ function finishUnlockPress() {
     progressBar.style.width = '100%';
   }
 
-  endLockScreen();
+  endLockScreen('complete', lockScreenState.keyboardUnlock ? t('shortcuts.unlocked') : '');
 }
 
 function startUnlockPress(event) {
@@ -2592,13 +2759,49 @@ function editShortcuts() {
   }, shortcutError);
 }
 
-async function handleGlobalShortcut(key) {
-  if (captureGlobalShortcut(key) || !settings.shortcuts.enabled || !key) return;
-  const { bindings } = settings.shortcuts;
-  if (key === bindings.toggle) return togglePause();
-  if (!lockScreenState.active) {
-    const task = settings.tasks.find(task => bindings['task:' + task.id] === key);
+async function handleGlobalShortcut(action, held) {
+  if (configBusy) return;
+  try {
+    if (lockScreenState.active) {
+      if (action === 'toggle' && !held && !lockScreenState.strictMode) {
+        return await endLockScreen('pause', t('shortcuts.paused'));
+      }
+      return notifyShortcut(t('shortcuts.restricted'));
+    }
+    if (action === 'main') {
+      const visible = await invoke('toggle_main_window');
+      return notifyShortcut(t(visible ? 'shortcuts.mainShown' : 'shortcuts.mainHidden'));
+    }
+    if (action === 'floating') {
+      await setFloatingEnabled(!settings.floatingWindowEnabled);
+      return notifyShortcut(t(settings.floatingWindowEnabled ? 'shortcuts.floatShown' : 'shortcuts.floatHidden'));
+    }
+    if (action === 'toggle') {
+      if (held) {
+        await invoke('timer_reset_all');
+        taskQueue = [];
+        await refreshCountdownsFromBackend({ render: false });
+        updateLiveValues();
+        return notifyShortcut(t('shortcuts.resetAll'));
+      }
+      await togglePause();
+      return notifyShortcut(t(isPaused ? 'shortcuts.paused' : 'shortcuts.resumed'));
+    }
+    const task = settings.tasks.find(item => 'task:' + item.id === action && item.enabled);
+    if (!task) return;
+    const name = getTaskDisplayTitle(task);
+    if (held) {
+      await invoke('timer_reset_task', { taskId: task.id });
+      taskQueue = taskQueue.filter(item => item.id !== task.id);
+      await refreshCountdownsFromBackend({ render: false });
+      updateLiveValues();
+      return notifyShortcut(t('shortcuts.resetTask', { name }));
+    }
     await toggleTaskPause(task);
+    notifyShortcut(t(taskPausedStatus[task.id] ? 'shortcuts.pauseTask' : 'shortcuts.resumeTask', { name }));
+  } catch (error) {
+    console.warn('Shortcut failed', error);
+    notifyShortcut(t('shortcuts.actionFailed'));
   }
 }
 
@@ -2901,13 +3104,14 @@ function renderFullUI() {
         const isSnoozed = snoozeState && snoozeState.active;
         return `
         <div class="reminder-card ${isSnoozed ? 'snoozed' : ''}" data-id="${task.id}">
+          <button type="button" class="task-grip" title="${t('taskCard.reorder')}" aria-label="${escapeHtml(getTaskDisplayTitle(task))} · ${t('taskCard.reorder')}"></button>
           <div class="card-main">
             <div class="progress-mini" style="cursor:pointer;" title="${t('taskCard.clickToReset')}" data-reset-id="${task.id}">
               <svg width="44" height="44" viewBox="0 0 44 44"><circle class="bg" cx="22" cy="22" r="20" /><circle class="progress" cx="22" cy="22" r="20" stroke-dasharray="126" stroke-dashoffset="126" /></svg>
               <div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); color:var(--primary); pointer-events:none;">${ICONS[task.icon] || ICONS.bell}</div>
             </div>
             <div class="info">
-              <div class="title" contenteditable="${!['sit', 'water', 'eye'].includes(task.id)}" data-id="${task.id}">${getTaskDisplayTitle(task)}</div>
+              <div class="title" contenteditable="${!['sit', 'water', 'eye'].includes(task.id)}" data-id="${task.id}">${escapeHtml(getTaskDisplayTitle(task))}</div>
               <div class="time-info">
                 <input type="number" class="interval-input" value="${task.interval}" data-id="${task.id}" min="1" max="1440" ${isDailyTask(task) ? 'disabled' : ''}>
                 <span class="time-unit">${isDailyTask(task) ? t('time.daily') : t('time.minutes')}</span>
@@ -3003,6 +3207,17 @@ function renderFullUI() {
         <button class="duration-btn" id="shortcutSettingsBtn">${t('shortcuts.configure')}</button>
       </div>
 
+      <div class="setting-row config-row">
+        <div class="setting-info">
+          <label>${t('config.title')}</label>
+          <span class="setting-desc">${t('config.desc')}</span>
+        </div>
+        <div class="config-actions">
+          <button type="button" class="duration-btn" id="exportConfig">${t('config.export')}</button>
+          <button type="button" class="duration-btn" id="importConfig">${t('config.import')}</button>
+        </div>
+      </div>
+
       <div class="setting-row" id="advancedToggle" style="cursor:pointer; opacity:0.7;">
         <div style="display:flex; align-items:center; gap:8px;">
           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transform:${settings.advancedSettingsOpen ? 'rotate(180deg)' : 'rotate(0)'}; transition:transform 0.3s;"><polyline points="6 9 12 15 18 9"></polyline></svg>
@@ -3011,6 +3226,17 @@ function renderFullUI() {
       </div>
 
       <div class="advanced-settings-content" style="display:${settings.advancedSettingsOpen ? 'block' : 'none'};">
+
+        <div class="setting-row fade-row">
+          <div class="setting-info">
+            <label>${t('settings.fade')}</label>
+            <span class="setting-desc">${t('settings.fadeDesc')}</span>
+          </div>
+          ${['lockFadeInMs', 'lockFadeOutMs'].map(key => `
+            <label>${t('settings.' + key)}
+              <input type="number" class="fade-seconds" id="${key}" min="0" max="5" step="0.1" value="${settings[key] / 1000}">
+            </label>`).join('')}
+        </div>
 
         <div class="setting-row">
           <div class="setting-info">
@@ -3064,7 +3290,7 @@ function renderFullUI() {
             <span class="setting-desc">${t('settings.maxSnoozeCountDesc')}</span>
           </div>
           <div class="idle-threshold-input-group">
-            <input type="number" class="idle-threshold-input" id="maxSnoozeCountInput" value="${settings.maxSnoozeCount || 1}" min="0" max="10">
+            <input type="number" class="idle-threshold-input" id="maxSnoozeCountInput" value="${settings.maxSnoozeCount ?? 1}" min="0" max="10">
             <span class="input-unit">${t('time.times')}</span>
           </div>
         </div>
@@ -3199,8 +3425,8 @@ function renderFullUI() {
             <span class="setting-desc">${t('settings.floatingCustomDesc')}</span>
           </div>
           <div class="floating-custom-inputs">
-            <input type="text" id="floatingCountdownTitleInput" value="${settings.floatingCountdownTitle || ''}" placeholder="${t('settings.floatingTitlePlaceholder')}">
-            <input type="datetime-local" id="floatingCountdownTargetInput" value="${settings.floatingCountdownTarget || ''}">
+            <input type="text" id="floatingCountdownTitleInput" value="${escapeHtml(settings.floatingCountdownTitle || '')}" placeholder="${t('settings.floatingTitlePlaceholder')}">
+            <input type="datetime-local" id="floatingCountdownTargetInput" value="${escapeHtml(settings.floatingCountdownTarget || '')}">
           </div>
         </div>
 
@@ -3277,8 +3503,8 @@ function renderFullUI() {
     <div class="notification-popup ${activePopup ? 'show' : ''}">
       <div class="notification-content">
         <div class="emoji">${activePopup ? (ICONS[activePopup.icon] || ICONS.bell) : ''}</div>
-        <h2>${activePopup ? (activePopup.mergedTaskIds ? getMergedDisplayTitle(activePopup.mergedTaskIds) : getTaskDisplayTitle(activePopup)) : ''}</h2>
-        <p>${activePopup ? (activePopup.mergedTaskIds ? getMergedDisplayDesc(activePopup.mergedTaskIds) : getTaskDisplayDesc(activePopup)) : ''}</p>
+        <h2>${escapeHtml(activePopup ? (activePopup.mergedTaskIds ? getMergedDisplayTitle(activePopup.mergedTaskIds) : getTaskDisplayTitle(activePopup)) : '')}</h2>
+        <p>${escapeHtml(activePopup ? (activePopup.mergedTaskIds ? getMergedDisplayDesc(activePopup.mergedTaskIds) : getTaskDisplayDesc(activePopup)) : '')}</p>
         <div style="display:flex; justify-content:center; gap:10px;">
           <button class="btn btn-primary" id="dismissBtn">${t('buttons.gotIt')}</button>
           ${(() => {
@@ -3312,8 +3538,8 @@ function renderFullUI() {
             <div class="lock-unit">${lockScreenState.waitingConfirm ? t('buttons.confirmRest').split(' ')[0] : formatLockTime(lockScreenState.remaining).unit}</div>
           </div>
         </div>
-        <div class="lock-title">${lockScreenState.waitingConfirm ? t('lockScreen.timeUp') : (lockScreenState.task ? (lockScreenState.mergedTaskIds ? getMergedDisplayTitle(lockScreenState.mergedTaskIds) : getTaskDisplayTitle(lockScreenState.task)) : t('lockScreen.restTime'))}</div>
-        <div class="lock-message">${lockScreenState.waitingConfirm ? t('lockScreen.confirmMessage') : (lockScreenState.task ? (lockScreenState.mergedTaskIds ? getMergedDisplayDesc(lockScreenState.mergedTaskIds) : getTaskDisplayDesc(lockScreenState.task)) : t('lockScreen.restMessage'))}</div>
+        <div class="lock-title">${escapeHtml(lockScreenState.waitingConfirm ? t('lockScreen.timeUp') : (lockScreenState.task ? (lockScreenState.mergedTaskIds ? getMergedDisplayTitle(lockScreenState.mergedTaskIds) : getTaskDisplayTitle(lockScreenState.task)) : t('lockScreen.restTime')))}</div>
+        <div class="lock-message">${escapeHtml(lockScreenState.waitingConfirm ? t('lockScreen.confirmMessage') : (lockScreenState.task ? (lockScreenState.mergedTaskIds ? getMergedDisplayDesc(lockScreenState.mergedTaskIds) : getTaskDisplayDesc(lockScreenState.task)) : t('lockScreen.restMessage')))}</div>
         ${renderLockActions()}
       </div>
     </div>
@@ -3403,7 +3629,7 @@ function renderFloatingUI() {
         <div class="floating-task-menu" id="floatingTaskMenu">
           ${getFloatingTaskOptions().map(option => `
             <button type="button" class="floating-task-menu-item ${(settings.floatingSelectedTaskId || '') === option.id ? 'active' : ''}" data-task-id="${option.id}">
-              ${option.label}
+              ${escapeHtml(option.label)}
             </button>
           `).join('')}
         </div>
@@ -3480,7 +3706,7 @@ function bindFloatingEvents() {
   if (hideBtn) {
     hideBtn.addEventListener('click', async () => {
       await setFloatingTaskMenuOpen(false);
-      invoke('hide_floating_window').catch(console.error);
+      emit('toggle-floating', false).catch(console.error);
     });
   }
 
@@ -3643,6 +3869,32 @@ function updateFloatingUI() {
 
 function bindEvents() {
   document.getElementById('shortcutSettingsBtn').onclick = editShortcuts;
+  document.getElementById('exportConfig').onclick = () => transferConfig(false);
+  document.getElementById('importConfig').onclick = () => transferConfig(true);
+  document.querySelectorAll('.fade-seconds').forEach(input => {
+    input.onchange = () => {
+      if (input.value !== '') {
+        settings[input.id] = fadeTime(input.valueAsNumber * 1000);
+        saveSettings();
+      }
+      input.value = settings[input.id] / 1000;
+    };
+  });
+  bindTaskOrder(document.querySelector('.reminder-cards'), async (from, to) => {
+    const previous = settings.tasks;
+    const ordered = previous.slice();
+    const [task] = ordered.splice(from, 1);
+    ordered.splice(to, 0, task);
+    settings.tasks = ordered;
+    renderFullUI();
+    document.querySelectorAll('.task-grip')[to]?.focus({ preventScroll: true });
+    if (await saveSettings()) {
+      await syncTasksToBackend();
+    } else if (settings.tasks === ordered) {
+      settings.tasks = previous;
+      showMessage('warning', t('config.writeFailed'));
+    }
+  });
   document.querySelectorAll('.toggle').forEach(el => {
     el.addEventListener('click', async (e) => {
       if (el.dataset.toggleId) {
@@ -3680,11 +3932,7 @@ function bindEvents() {
         el.classList.toggle('active', settings.silentAutoStart);
         saveSettings();
       } else if (el.id === 'floatingWindowToggle') {
-        settings.floatingWindowEnabled = !settings.floatingWindowEnabled;
-        el.classList.toggle('active', settings.floatingWindowEnabled);
-        saveSettings();
-        syncFloatingWindow();
-        renderFullUI();
+        await setFloatingEnabled(!settings.floatingWindowEnabled).catch(console.error);
       } else if (el.id === 'floatingAutoHideToggle') {
         settings.floatingWindowAutoHide = !settings.floatingWindowAutoHide;
         el.classList.toggle('active', settings.floatingWindowAutoHide);
@@ -3884,7 +4132,7 @@ function bindEvents() {
   });
 
   document.getElementById('addTaskBtn').onclick = addTask;
-  document.getElementById('pauseBtn').onclick = togglePause;
+  document.getElementById('pauseBtn').onclick = () => togglePause().catch(console.error);
   document.getElementById('resetBtn').onclick = resetAll;
   const lockMediaMode = document.getElementById('lockMediaMode');
   if (lockMediaMode) {
@@ -4166,6 +4414,7 @@ init().catch(error => {
   // This is especially important for Windows silent auto-start, where the
   // tray can reveal the window while a backend call is still recovering.
   console.error('Application startup failed', error);
+  if (new URLSearchParams(window.location.search).get('mode') === 'shortcut-notice') return;
   try {
     const mode = new URLSearchParams(window.location.search).get('mode');
     if (mode === 'floating') {

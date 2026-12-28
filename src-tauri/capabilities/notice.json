@@ -1,0 +1,5 @@
+{
+  "identifier": "shortcut-notice",
+  "windows": ["shortcut-notice"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

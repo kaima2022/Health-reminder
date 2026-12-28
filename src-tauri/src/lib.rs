@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{
-    menu::{Menu, MenuItem, Submenu},
+    menu::Menu,
     tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent},
     AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
     WindowEvent,
@@ -17,7 +17,10 @@ use tauri::{
 use tauri_plugin_notification::NotificationExt;
 use url::form_urlencoded;
 
+mod notice;
+mod settings_io;
 mod shortcuts;
+mod tray_menu;
 
 // ============= 跨平台空闲检测 =============
 
@@ -213,8 +216,6 @@ fn monitor_geometry(monitor: &tauri::Monitor) -> MonitorGeometry {
     )
 }
 
-struct PauseMenuState(Mutex<Option<MenuItem<tauri::Wry>>>);
-
 // 语言状态管理
 struct LanguageState(Mutex<String>);
 
@@ -223,8 +224,8 @@ fn get_tray_text(key: &str, lang: &str) -> &'static str {
     match (key, lang) {
         ("quit", "en-US") => "Quit",
         ("quit", _) => "退出",
-        ("show", "en-US") => "Show Main Window",
-        ("show", _) => "显示主窗口",
+        ("show", "en-US") => "Toggle Main Window",
+        ("show", _) => "显示/隐藏主窗口",
         ("reset", "en-US") => "Reset All Tasks",
         ("reset", _) => "重置所有任务",
         ("pause", "en-US") => "Pause",
@@ -235,8 +236,6 @@ fn get_tray_text(key: &str, lang: &str) -> &'static str {
         ("tooltip", _) => "健康提醒助手",
         ("reset_submenu", "en-US") => "Reset Single Task",
         ("reset_submenu", _) => "重置单个任务",
-        ("reset_prefix", "en-US") => "Reset: ",
-        ("reset_prefix", _) => "重置: ",
         ("floating", "en-US") => "Toggle Floating Window",
         ("floating", _) => "显示/隐藏悬浮窗",
         ("restart", "en-US") => "Restart",
@@ -304,6 +303,7 @@ struct TaskTimer {
 
 struct TimerState {
     tasks: HashMap<String, TaskTimer>,
+    task_order: Vec<String>,
     pending_triggers: Vec<TaskTriggeredPayload>,
     paused: bool,
     pause_start: Option<Instant>,
@@ -321,6 +321,7 @@ impl TimerState {
     fn new() -> Self {
         Self {
             tasks: HashMap::new(),
+            task_order: Vec::new(),
             pending_triggers: Vec::new(),
             paused: false,
             pause_start: None,
@@ -629,6 +630,51 @@ mod tests {
             frozen_total: None,
             reset_during_lock: false,
         }
+    }
+
+    #[test]
+    fn reordering_refreshes_enabled_tray_order_without_restarting_timers() {
+        let start = Instant::now();
+        let mut state = TimerState::new();
+        let make = |id: &str, enabled| {
+            let mut config = interval_timer(30, start).config;
+            config.id = id.into();
+            config.enabled = enabled;
+            config
+        };
+        let sit = make("sit", true);
+        let mut water = make("water", false);
+        let custom = make("task_42", true);
+        update_tasks(
+            &mut state,
+            vec![sit.clone(), water.clone(), custom.clone()],
+            start,
+        );
+        let paused = start + Duration::from_secs(10);
+        state.tasks.get_mut("sit").unwrap().disabled_at = Some(paused);
+        state.tasks.get_mut("task_42").unwrap().snooze_count = 2;
+        let now = start + Duration::from_secs(30);
+        update_tasks(
+            &mut state,
+            vec![custom.clone(), water.clone(), sit.clone()],
+            now,
+        );
+        let visible = |s: &TimerState| {
+            tray_menu::enabled_tasks(s)
+                .into_iter()
+                .map(|t| t.id)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(visible(&state), ["task_42", "sit"]);
+        assert_eq!(state.tasks["sit"].disabled_at, Some(paused));
+        assert_eq!(state.tasks["task_42"].reset_time, start);
+        assert_eq!(state.tasks["task_42"].snooze_count, 2);
+        water.enabled = true;
+        update_tasks(&mut state, vec![custom, water, sit], now);
+        assert_eq!(visible(&state), ["task_42", "water", "sit"]);
+        assert_eq!(state.tasks["water"].reset_time, now);
+        update_tasks(&mut state, vec![make("eye", false)], now);
+        assert!(visible(&state).is_empty());
     }
 
     #[test]
@@ -1070,6 +1116,10 @@ struct LockTaskArgs {
     bg_image: String,
     #[serde(default)]
     language: String,
+    #[serde(default)]
+    fade_in_ms: u32,
+    #[serde(default)]
+    fade_out_ms: u32,
 }
 
 // ============= 定时器命令 =============
@@ -1094,243 +1144,68 @@ struct TaskTriggeredPayload {
     icon: String,
 }
 
-fn rebuild_tray_menu(app: &AppHandle) {
-    let state = get_timer_state().lock().unwrap();
-    let is_paused = state.paused;
-    let mut tasks: Vec<TaskConfig> = state.tasks.values().map(|t| t.config.clone()).collect();
-    tasks.sort_by(|a, b| a.id.cmp(&b.id));
-    drop(state);
-
-    // 获取当前语言
-    let lang = app.state::<LanguageState>().0.lock().unwrap().clone();
-
-    let quit = MenuItem::with_id(
-        app,
-        "quit",
-        get_tray_text("quit", &lang),
-        true,
-        None::<&str>,
-    )
-    .unwrap();
-    let restart = MenuItem::with_id(
-        app,
-        "restart",
-        get_tray_text("restart", &lang),
-        true,
-        None::<&str>,
-    )
-    .unwrap();
-    let show = MenuItem::with_id(
-        app,
-        "show",
-        get_tray_text("show", &lang),
-        true,
-        None::<&str>,
-    )
-    .unwrap();
-    let reset_all = MenuItem::with_id(
-        app,
-        "reset",
-        get_tray_text("reset", &lang),
-        true,
-        None::<&str>,
-    )
-    .unwrap();
-    let floating = MenuItem::with_id(
-        app,
-        "floating",
-        get_tray_text("floating", &lang),
-        true,
-        None::<&str>,
-    )
-    .unwrap();
-    let pause_text = if is_paused {
-        get_tray_text("resume", &lang)
-    } else {
-        get_tray_text("pause", &lang)
-    };
-    let pause = MenuItem::with_id(app, "pause", pause_text, true, None::<&str>).unwrap();
-
-    let reset_prefix = get_tray_text("reset_prefix", &lang);
-    let mut reset_items = Vec::new();
-    for task in tasks {
-        let id = format!("reset_task_{}", task.id);
-        let display_title = get_task_display_title(&task.id, &task.title, &lang);
-        let title = format!("{}{}", reset_prefix, display_title);
-        let item = MenuItem::with_id(app, &id, &title, true, None::<&str>).unwrap();
-        reset_items.push(item);
-    }
-
-    let reset_refs: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> = reset_items
-        .iter()
-        .map(|i| i as &dyn tauri::menu::IsMenuItem<tauri::Wry>)
-        .collect();
-    let reset_submenu = Submenu::with_items(
-        app,
-        get_tray_text("reset_submenu", &lang),
-        true,
-        &reset_refs,
-    )
-    .unwrap();
-
-    let menu = Menu::with_items(
-        app,
-        &[
-            &show,
-            &floating,
-            &pause,
-            &reset_all,
-            &reset_submenu,
-            &restart,
-            &quit,
-        ],
-    )
-    .unwrap();
-
-    let tray_state = app.state::<TrayState>();
-    let guard = tray_state.0.lock().unwrap();
-    if let Some(tray) = guard.as_ref() {
-        let _ = tray.set_menu(Some(menu));
-    }
-
-    let pause_state = app.state::<PauseMenuState>();
-    *pause_state.0.lock().unwrap() = Some(pause);
-}
-
 #[tauri::command]
 fn sync_tasks(app: tauri::AppHandle, tasks: Vec<TaskConfig>) {
-    {
-        let mut state = get_timer_state().lock().unwrap();
-        let now = state.timer_now(Instant::now());
-        let should_freeze_new_state = state.frozen();
+    update_tasks(
+        &mut get_timer_state().lock().unwrap(),
+        tasks,
+        Instant::now(),
+    );
+    tray_menu::rebuild(&app);
+}
 
-        // 保留现有任务的计时状态，只更新配置
-        let mut new_tasks: HashMap<String, TaskTimer> = HashMap::new();
-
-        for task in tasks {
-            if let Some(existing) = state.tasks.get(&task.id) {
-                // 任务已存在
-                let interval_changed = existing.config.interval != task.interval
-                    || existing.config.schedule_type != task.schedule_type
-                    || existing.config.daily_times != task.daily_times;
-                let was_disabled = !existing.config.enabled;
-                let is_now_enabled = task.enabled;
-                let was_enabled = existing.config.enabled;
-                let is_now_disabled = !task.enabled;
-
-                if interval_changed {
-                    // interval 变了，重置计时
-                    let task_id = task.id.clone();
-                    let mut new_timer = TaskTimer {
-                        config: task,
-                        reset_time: now,
-                        triggered: false,
-                        disabled_at: None,
-                        snoozed: false,
-                        snooze_count: 0,
-                        last_daily_occurrence: None,
-                        frozen_remaining: None,
-                        frozen_total: None,
-                        reset_during_lock: false,
-                    };
-                    if should_freeze_new_state {
-                        freeze_timer_countdown(&mut new_timer, now);
+fn update_tasks(state: &mut TimerState, tasks: Vec<TaskConfig>, now: Instant) {
+    let now = state.timer_now(now);
+    let frozen = state.frozen();
+    let mut previous = std::mem::take(&mut state.tasks);
+    state.task_order.clear();
+    for task in tasks {
+        let id = task.id.clone();
+        let mut timer = match previous.remove(&id) {
+            Some(mut timer)
+                if timer.config.interval == task.interval
+                    && timer.config.schedule_type == task.schedule_type
+                    && timer.config.daily_times == task.daily_times =>
+            {
+                // Reordering or renaming must preserve all per-task state.
+                if task.enabled != timer.config.enabled {
+                    if task.enabled {
+                        if let Some(start) = timer.disabled_at.take() {
+                            timer.reset_time += now.saturating_duration_since(start);
+                        }
+                        clear_timer_freeze(&mut timer);
+                    } else {
+                        timer.disabled_at = Some(now);
                     }
-                    new_tasks.insert(task_id, new_timer);
-                } else if was_disabled && is_now_enabled {
-                    // 从禁用变为启用，补偿禁用期间的时间
-                    let mut new_reset_time = existing.reset_time;
-                    if let Some(disabled_at) = existing.disabled_at {
-                        let disabled_duration = now.duration_since(disabled_at);
-                        new_reset_time += disabled_duration;
-                    }
-                    let task_id = task.id.clone();
-                    let mut new_timer = TaskTimer {
-                        config: task,
-                        reset_time: new_reset_time,
-                        triggered: existing.triggered,
-                        disabled_at: None,
-                        snoozed: existing.snoozed,
-                        snooze_count: existing.snooze_count,
-                        last_daily_occurrence: existing.last_daily_occurrence,
-                        frozen_remaining: None,
-                        frozen_total: None,
-                        reset_during_lock: existing.reset_during_lock,
-                    };
-                    if should_freeze_new_state {
-                        freeze_timer_countdown(&mut new_timer, now);
-                    }
-                    new_tasks.insert(task_id, new_timer);
-                } else if was_enabled && is_now_disabled {
-                    // 从启用变为禁用，记录禁用时间点
-                    let task_id = task.id.clone();
-                    let mut new_timer = TaskTimer {
-                        config: task,
-                        reset_time: existing.reset_time,
-                        triggered: existing.triggered,
-                        disabled_at: Some(now),
-                        snoozed: existing.snoozed,
-                        snooze_count: existing.snooze_count,
-                        last_daily_occurrence: existing.last_daily_occurrence,
-                        frozen_remaining: existing.frozen_remaining,
-                        frozen_total: existing.frozen_total,
-                        reset_during_lock: existing.reset_during_lock,
-                    };
-                    freeze_timer_countdown(&mut new_timer, now);
-                    new_tasks.insert(task_id, new_timer);
-                } else {
-                    // 状态没变，保留
-                    new_tasks.insert(
-                        task.id.clone(),
-                        TaskTimer {
-                            config: task,
-                            reset_time: existing.reset_time,
-                            triggered: existing.triggered,
-                            disabled_at: existing.disabled_at,
-                            snoozed: existing.snoozed,
-                            snooze_count: existing.snooze_count,
-                            last_daily_occurrence: existing.last_daily_occurrence,
-                            frozen_remaining: existing.frozen_remaining,
-                            frozen_total: existing.frozen_total,
-                            reset_during_lock: existing.reset_during_lock,
-                        },
-                    );
                 }
-            } else {
-                // 新任务
-                let task_id = task.id.clone();
-                let mut new_timer = TaskTimer {
-                    config: task.clone(),
-                    reset_time: now,
-                    triggered: false,
-                    disabled_at: if task.enabled { None } else { Some(now) },
-                    snoozed: false,
-                    snooze_count: 0,
-                    last_daily_occurrence: None,
-                    frozen_remaining: None,
-                    frozen_total: None,
-                    reset_during_lock: false,
-                };
-                if should_freeze_new_state {
-                    freeze_timer_countdown(&mut new_timer, now);
-                }
-                new_tasks.insert(task_id, new_timer);
+                timer.config = task;
+                timer
             }
+            _ => TaskTimer {
+                disabled_at: (!task.enabled).then_some(now),
+                config: task,
+                reset_time: now,
+                triggered: false,
+                snoozed: false,
+                snooze_count: 0,
+                last_daily_occurrence: None,
+                frozen_remaining: None,
+                frozen_total: None,
+                reset_during_lock: false,
+            },
+        };
+        if (frozen || timer.disabled_at.is_some()) && timer.frozen_remaining.is_none() {
+            freeze_timer_countdown(&mut timer, now);
         }
-
-        state.tasks = new_tasks;
-        let active_task_ids: HashSet<String> = state
-            .tasks
-            .iter()
-            .filter(|(_, timer)| timer.config.enabled)
-            .map(|(id, _)| id.clone())
-            .collect();
+        state.task_order.push(id.clone());
+        state.tasks.insert(id, timer);
+    }
+    state.pending_triggers.retain(|pending| {
         state
-            .pending_triggers
-            .retain(|pending| active_task_ids.contains(&pending.id));
-    } // drop lock
-
-    rebuild_tray_menu(&app);
+            .tasks
+            .get(&pending.id)
+            .is_some_and(|t| t.config.enabled && t.triggered)
+    });
 }
 
 #[tauri::command]
@@ -2294,7 +2169,10 @@ fn start_timer_thread(app_handle: AppHandle) {
 
             // 发送倒计时更新
             let countdowns = get_countdowns();
-            let _ = app_handle.emit("countdown-update", countdowns);
+            let _ = app_handle.emit("countdown-update", &countdowns);
+            let app = app_handle.clone();
+            let _ = app_handle
+                .run_on_main_thread(move || tray_menu::update_countdowns(&app, &countdowns));
         }
     });
 }
@@ -2316,7 +2194,7 @@ fn save_settings(settings: String) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    fs::write(path, settings).map_err(|e| e.to_string())
+    settings_io::write_json(&path, &settings)
 }
 
 #[tauri::command]
@@ -2447,6 +2325,23 @@ fn show_main_window(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn toggle_main_window(app: AppHandle) -> Result<bool, String> {
+    if app.state::<LockState>().0.lock().unwrap().session.is_some() {
+        return Err("lock active".into());
+    }
+    let window = app
+        .get_webview_window("main")
+        .ok_or("main window not found")?;
+    if window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(false) {
+        window.hide().map_err(|e| e.to_string())?;
+        Ok(false)
+    } else {
+        show_main_window(app)?;
+        Ok(true)
+    }
+}
+
+#[tauri::command]
 fn hide_main_window(window: tauri::Window) {
     let _ = window.hide();
 }
@@ -2469,6 +2364,7 @@ fn ensure_floating_window(
     .min_inner_size(180.0, 70.0)
     .resizable(true)
     .decorations(false)
+    .focused(false)
     .always_on_top(true)
     .skip_taskbar(true)
     .visible(visible_on_create);
@@ -2482,29 +2378,23 @@ fn ensure_floating_window(
     builder.build().map_err(|e| e.to_string())
 }
 
-fn show_floating_window_now(app: &AppHandle) -> Result<(), String> {
-    if let Some(window) = app.get_webview_window("floating-window") {
-        if !window.is_visible().unwrap_or(false) {
-            window.show().map_err(|e| e.to_string())?;
-        }
-    } else {
-        let _ = ensure_floating_window(app, true)?;
-    }
-    Ok(())
-}
-
 #[tauri::command]
-fn show_floating_window(app: AppHandle, state: State<FloatingState>) -> Result<(), String> {
+async fn show_floating_window(
+    app: AppHandle,
+    state: State<'_, FloatingState>,
+) -> Result<(), String> {
+    // Build WebView2 away from the UI thread and report creation errors to the caller.
+    let window = ensure_floating_window(&app, false)?;
+    if app.state::<LockState>().0.lock().unwrap().session.is_none() {
+        window.show().map_err(|e| e.to_string())?;
+    }
     *state.0.lock().unwrap() = true;
-    let app_for_window = app.clone();
-    tauri::async_runtime::spawn(async move {
-        let _ = show_floating_window_now(&app_for_window);
-    });
     Ok(())
 }
 
 #[tauri::command]
 fn hide_floating_window(app: AppHandle, state: State<FloatingState>) -> Result<(), String> {
+    stop_floating_reveal_watch(app.state::<FloatingRevealState>());
     if let Some(window) = app.get_webview_window("floating-window") {
         window.hide().map_err(|e| e.to_string())?;
     }
@@ -2560,6 +2450,11 @@ fn cursor_should_reveal_floating(
 }
 
 fn reveal_floating_window_from_watch(app: &AppHandle, watch: &FloatingRevealWatch) {
+    if !*app.state::<FloatingState>().0.lock().unwrap()
+        || app.state::<LockState>().0.lock().unwrap().session.is_some()
+    {
+        return;
+    }
     if let Some(window) = app.get_webview_window("floating-window") {
         let _ = window.set_position(tauri::Position::Physical(tauri::PhysicalPosition::new(
             watch.restore.x,
@@ -2611,11 +2506,24 @@ fn start_floating_reveal_watch(
         if cursor_should_reveal_floating(&watch.edge, &watch, cursor) {
             {
                 let mut guard = shared_state.lock().unwrap();
-                if guard.generation == generation {
-                    guard.watch = None;
+                if guard.generation != generation {
+                    return;
                 }
+                guard.watch = None;
             }
-            reveal_floating_window_from_watch(&app_for_thread, &watch);
+            let app = app_for_thread.clone();
+            let _ = app_for_thread.run_on_main_thread(move || {
+                if app
+                    .state::<FloatingRevealState>()
+                    .0
+                    .lock()
+                    .unwrap()
+                    .generation
+                    == generation
+                {
+                    reveal_floating_window_from_watch(&app, &watch);
+                }
+            });
             return;
         }
     });
@@ -2694,16 +2602,8 @@ fn update_tray_tooltip(state: State<TrayState>, tooltip: String) {
 }
 
 #[tauri::command]
-fn update_pause_menu(state: State<PauseMenuState>, lang_state: State<LanguageState>, paused: bool) {
-    if let Some(menu_item) = state.0.lock().unwrap().as_ref() {
-        let lang = lang_state.0.lock().unwrap();
-        let text = if paused {
-            get_tray_text("resume", &lang)
-        } else {
-            get_tray_text("pause", &lang)
-        };
-        let _ = menu_item.set_text(text);
-    }
+fn update_pause_menu(app: AppHandle, paused: bool) {
+    tray_menu::update_pause(&app, paused);
 }
 
 #[tauri::command]
@@ -2712,7 +2612,7 @@ fn update_tray_language(app: AppHandle, lang_state: State<LanguageState>, langua
     *lang_state.0.lock().unwrap() = language.clone();
 
     // 重新构建托盘菜单以应用新语言
-    rebuild_tray_menu(&app);
+    tray_menu::rebuild(&app);
 
     // 更新托盘提示文本
     let tray_state = app.state::<TrayState>();
@@ -2748,12 +2648,16 @@ fn create_secondary_lock_window(
     monitor: &tauri::Monitor,
     task: &LockTaskArgs,
     label: &str,
+    generation: u64,
 ) -> tauri::Result<WebviewWindow> {
     let query = form_urlencoded::Serializer::new(String::new())
         .append_pair("title", &task.title)
         .append_pair("desc", &task.desc)
         .append_pair("duration", &task.duration.to_string())
         .append_pair("ends_at", &task.ends_at.to_string())
+        .append_pair("generation", &generation.to_string())
+        .append_pair("fade_in_ms", &task.fade_in_ms.to_string())
+        .append_pair("fade_out_ms", &task.fade_out_ms.to_string())
         .append_pair("language", &task.language)
         .append_pair("icon", &task.icon)
         .append_pair("strict_mode", &task.strict_mode.to_string())
@@ -2767,7 +2671,7 @@ fn create_secondary_lock_window(
         .append_pair("bg_image", &task.bg_image)
         .finish();
     let url = WebviewUrl::App(PathBuf::from(format!("index.html?mode=lock_slave&{query}")));
-    let window = WebviewWindowBuilder::new(app, label, url)
+    let builder = WebviewWindowBuilder::new(app, label, url)
         .title("Lock Screen")
         .always_on_top(true)
         .closable(false)
@@ -2776,8 +2680,12 @@ fn create_secondary_lock_window(
         .resizable(false)
         .skip_taskbar(true)
         .visible(false)
-        .focused(false)
-        .build()?;
+        .focused(false);
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder
+        .transparent(true)
+        .background_color(tauri::utils::config::Color(0, 0, 0, 0));
+    let window = builder.build()?;
 
     let configure = || -> tauri::Result<()> {
         // Wry can return a handle before it has created the native window and WebView.
@@ -2821,7 +2729,7 @@ fn open_secondary_lock_windows(
         }
 
         let label = format!("lock-slave-{generation}-{index}");
-        match create_secondary_lock_window(&app, monitor, &task, &label) {
+        match create_secondary_lock_window(&app, monitor, &task, &label, generation) {
             Ok(window) => {
                 {
                     let mut lock = state.0.lock().unwrap();
@@ -3042,11 +2950,14 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             load_settings,
             save_settings,
+            settings_io::import_settings,
+            settings_io::export_settings,
             was_started_silent,
             play_notification_sound,
             test_custom_sound,
             show_notification,
             show_main_window,
+            toggle_main_window,
             hide_main_window,
             show_floating_window,
             hide_floating_window,
@@ -3060,6 +2971,9 @@ pub fn run() {
             enter_lock_mode,
             exit_lock_mode,
             shortcuts::set_global_shortcuts,
+            notice::show_shortcut_notice,
+            notice::current_shortcut_notice,
+            notice::set_notice_visible,
             pause_playing_media_sessions,
             sync_tasks,
             timer_pause,
@@ -3078,6 +2992,7 @@ pub fn run() {
             get_idle_threshold,
         ])
         .manage(shortcuts::RegisteredShortcuts::default())
+        .manage(notice::NoticeState::default())
         .manage(TrayState(Mutex::new(None)))
         .manage(FloatingState(Mutex::new(false)))
         .manage(FloatingRevealState(Arc::new(Mutex::new(
@@ -3092,17 +3007,12 @@ pub fn run() {
             building_secondary: false,
             secondary_failures: HashMap::new(),
         })))
-        .manage(PauseMenuState(Mutex::new(None)))
+        .manage(tray_menu::MenuState::default())
         .manage(LanguageState(Mutex::new("zh-CN".to_string())))
         .setup(|app| {
-            let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
-            let show = MenuItem::with_id(app, "show", "显示主窗口", true, None::<&str>)?;
-            let floating =
-                MenuItem::with_id(app, "floating", "显示/隐藏悬浮窗", true, None::<&str>)?;
-            let reset = MenuItem::with_id(app, "reset", "重置所有任务", true, None::<&str>)?;
-            let pause = MenuItem::with_id(app, "pause", "暂停", true, None::<&str>)?;
-            let restart = MenuItem::with_id(app, "restart", "重启软件", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&show, &floating, &pause, &reset, &restart, &quit])?;
+            let menu = Menu::new(app)?;
+            app.manage(tray_menu::NativeMenu(menu.clone()));
+            tray_menu::rebuild(app.handle());
 
             let tray = TrayIconBuilder::new()
                 .icon(app.default_window_icon().unwrap().clone())
@@ -3115,19 +3025,9 @@ pub fn run() {
                     } else if id_str == "restart" {
                         app.restart();
                     } else if id_str == "show" {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.unminimize();
-                            let _ = window.show();
-                            let _ = window.set_focus();
-                        }
+                        let _ = toggle_main_window(app.clone());
                     } else if id_str == "floating" {
-                        let state = app.state::<FloatingState>();
-                        let visible = *state.0.lock().unwrap();
-                        if visible {
-                            let _ = hide_floating_window(app.clone(), state);
-                        } else {
-                            let _ = show_floating_window(app.clone(), state);
-                        }
+                        let _ = app.emit_to("main", "toggle-floating", ());
                     } else if id_str == "reset" {
                         let _ = app.emit("reset-all-tasks", ());
                     } else if id_str == "pause" {
@@ -3159,7 +3059,6 @@ pub fn run() {
                 .build(app)?;
 
             *app.state::<TrayState>().0.lock().unwrap() = Some(tray);
-            *app.state::<PauseMenuState>().0.lock().unwrap() = Some(pause);
 
             // 启动后端定时器线程
             start_timer_thread(app.handle().clone());
