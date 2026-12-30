@@ -18,6 +18,8 @@ const backend = window.backend = {
   snoozed: [],
   session: null,
   ready: false,
+  dockCalls: [],
+  mainHideCount: 0,
   position: { x: 300, y: 100 },
   size: { width: 260, height: 88 },
   cursor: { x: 100, y: 140 },
@@ -69,6 +71,12 @@ mockIPC((command, args) => {
       break;
     case 'was_started_silent':
     case 'plugin:autostart|is_enabled': return false;
+    case 'supports_dock_icon_hiding': return localStorage.getItem('mockDockSupported') !== 'false';
+    case 'set_dock_icon_hidden':
+      if (backend.dockFailed) return Promise.reject('Dock update failed');
+      backend.dockCalls.push(args.hidden);
+      break;
+    case 'hide_main_window': backend.mainHideCount++; break;
     case 'load_settings': return localStorage.getItem('settings');
     case 'export_settings':
       backend.exported = args.data;

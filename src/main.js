@@ -46,6 +46,7 @@ const DEFAULT_SETTINGS = {
   customSoundPath: '',
   autoStart: false,
   silentAutoStart: true,
+  hideDockIcon: false,
   lockScreenEnabled: false,
   lockFadeInMs: 400,
   lockFadeOutMs: 300,
@@ -81,6 +82,7 @@ const DEFAULT_SETTINGS = {
 };
 
 let settings = structuredClone(DEFAULT_SETTINGS);
+let supportsDockIconHiding = false;
 let configBusy = false;
 let applyingConfig = false;
 let countdowns = {};  // 现在由后端事件更新
@@ -1693,6 +1695,10 @@ async function init() {
   }
 
   await loadSettings();
+  supportsDockIconHiding = await invoke('supports_dock_icon_hiding').catch(() => false);
+  if (supportsDockIconHiding) {
+    await invoke('set_dock_icon_hidden', { hidden: settings.hideDockIcon }).catch(console.error);
+  }
   applyTheme(settings.theme); // 确保在加载设置后立即应用主题
   await listen('floating-settings-changed', event => applyFloatingChanges(event.payload));
   isPaused = await invoke('timer_is_paused').catch(() => false);
@@ -2017,6 +2023,7 @@ async function loadSettings() {
   if (settings.mergeDurationStrategy !== 'longest') settings.mergeDurationStrategy = 'first';
   settings.lockFadeInMs = fadeTime(settings.lockFadeInMs);
   settings.lockFadeOutMs = fadeTime(settings.lockFadeOutMs);
+  settings.hideDockIcon = settings.hideDockIcon === true;
   
   const savedStats = localStorage.getItem('reminder_stats');
   if (savedStats) {
@@ -3353,6 +3360,16 @@ function renderFullUI() {
           <div class="toggle ${settings.silentAutoStart ? 'active' : ''}" id="silentAutoStartToggle"></div>
         </div>
 
+        ${supportsDockIconHiding ? `
+        <div class="setting-row">
+          <div class="setting-info">
+            <label>${t('settings.hideDockIcon')}</label>
+            <span class="setting-desc">${t('settings.hideDockIconDesc')}</span>
+          </div>
+          <div class="toggle ${settings.hideDockIcon ? 'active' : ''}" id="dockIconToggle"></div>
+        </div>
+        ` : ''}
+
         <div class="setting-row">
           <div class="setting-info">
             <label>${t('settings.floatingWindow')}</label>
@@ -3949,6 +3966,21 @@ function bindEvents() {
         settings.silentAutoStart = !settings.silentAutoStart;
         el.classList.toggle('active', settings.silentAutoStart);
         saveSettings();
+      } else if (el.id === 'dockIconToggle') {
+        const previous = settings.hideDockIcon;
+        const next = !previous;
+        settings.hideDockIcon = next;
+        el.classList.toggle('active', next);
+        try {
+          await invoke('set_dock_icon_hidden', { hidden: next });
+          if (!await saveSettings()) throw new Error('Failed to save dock icon setting');
+          if (next) showMessage('success', t('settings.hideDockIconEnabledHint'));
+        } catch (err) {
+          settings.hideDockIcon = previous;
+          el.classList.toggle('active', previous);
+          invoke('set_dock_icon_hidden', { hidden: previous }).catch(() => {});
+          showMessage('warning', t('config.writeFailed'));
+        }
       } else if (el.id === 'floatingWindowToggle') {
         await setFloatingEnabled(!settings.floatingWindowEnabled).catch(console.error);
       } else if (el.id === 'floatingAutoHideToggle') {

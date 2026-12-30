@@ -26,7 +26,7 @@ before(async () => {
 
 after(() => browser?.close());
 
-async function openMain(t, options = {}) {
+async function openMain(t, options = {}, prepare) {
   const context = await browser.newContext({ baseURL: 'http://localhost' });
   const errors = [];
   context.on('weberror', event => errors.push(event.error().message));
@@ -52,6 +52,7 @@ async function openMain(t, options = {}) {
   await page.addInitScript(settings => {
     if (!localStorage.getItem('settings')) localStorage.setItem('settings', JSON.stringify(settings));
   }, { floatingWindowEnabled: true, advancedSettingsOpen: true, lockFadeInMs: 0, lockFadeOutMs: 0, ...options });
+  if (prepare) await page.addInitScript(prepare);
   await page.goto('/');
   await page.waitForFunction(() => window.backend?.ready);
   return page;
@@ -430,6 +431,7 @@ test('export and import transfer tasks, bindings and preferences but preserve de
   assert.equal(backup.settings.tasks.length, 3);
   for (const key of [
     'autoStart',
+    'hideDockIcon',
     'customSoundPath',
     'lockScreenBgImage',
     'updateProxyUrl',
@@ -448,6 +450,7 @@ test('export and import transfer tasks, bindings and preferences but preserve de
   next.lockFadeInMs = 750;
   next.updateProxyUrl = 'https://ignored.invalid/';
   next.autoStart = true;
+  next.hideDockIcon = true;
   await page.evaluate(file => {
     backend.imported = '\uFEFF' + JSON.stringify(file);
     backend.approve = true;
@@ -460,6 +463,7 @@ test('export and import transfer tasks, bindings and preferences but preserve de
     ['eye', 'water', 'sit']
   );
   assert.equal(saved.autoStart, false);
+  assert.equal(saved.hideDockIcon, false);
   assert.equal(saved.customSoundPath, 'C:/local.wav');
   assert.match(saved.updateProxyUrl, /secret/);
   assert.equal(await page.locator('body').getAttribute('data-theme'), 'dark');
@@ -871,4 +875,48 @@ test('floating size and task survive edge auto-hide and a main-window preference
   await main.waitForFunction(() => backend.ready);
   assert.equal(await main.locator('#floatingWidthInput').inputValue(), '330');
   assert.equal(await main.locator('#floatingFontScaleInput').inputValue(), '113');
+});
+
+test('hide Dock icon toggle applies immediately, survives reload and rolls back failures cleanly', async t => {
+  const page = await openMain(t);
+  const toggle = page.locator('#dockIconToggle');
+  await toggle.waitFor();
+  assert.equal(await toggle.evaluate(el => el.classList.contains('active')), false);
+  await page.evaluate(() => { backend.dockCalls = []; });
+
+  await toggle.click();
+  await page.waitForFunction(() => JSON.parse(localStorage.settings).hideDockIcon === true);
+  assert.equal(await toggle.evaluate(el => el.classList.contains('active')), true);
+  assert.deepEqual(await page.evaluate(() => backend.dockCalls), [true]);
+  assert.equal(await page.evaluate(() => backend.mainHideCount), 0);
+  await page.locator('.toast-message.success').waitFor();
+
+  // Write failure must restore both the previous setting and the native policy.
+  await page.evaluate(() => { backend.writeFailed = true; });
+  await toggle.click();
+  await page.locator('.toast-message.warning').waitFor();
+  await page.waitForFunction(() => backend.dockCalls.length === 3);
+  assert.deepEqual(await page.evaluate(() => backend.dockCalls), [true, false, true]);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.settings).hideDockIcon), true);
+  assert.equal(await toggle.evaluate(el => el.classList.contains('active')), true);
+
+  await page.evaluate(() => { backend.writeFailed = false; });
+  await toggle.click();
+  await page.waitForFunction(() => JSON.parse(localStorage.settings).hideDockIcon === false);
+  assert.equal(await toggle.evaluate(el => el.classList.contains('active')), false);
+
+  await page.reload();
+  await page.waitForFunction(() => backend.ready);
+  assert.equal(await page.locator('#dockIconToggle').evaluate(el => el.classList.contains('active')), false);
+
+  // Persisted true renders active; truthy non-boolean values are not trusted.
+  const persisted = await openMain(t, { hideDockIcon: true });
+  assert.equal(await persisted.locator('#dockIconToggle').evaluate(el => el.classList.contains('active')), true);
+  assert.equal(await persisted.evaluate(() => backend.dockCalls[0]), true);
+  const malformed = await openMain(t, { hideDockIcon: 'false' });
+  assert.equal(await malformed.locator('#dockIconToggle').evaluate(el => el.classList.contains('active')), false);
+
+  // Non-macOS builds do not render a Dock option at all.
+  const unsupported = await openMain(t, {}, () => localStorage.setItem('mockDockSupported', 'false'));
+  assert.equal(await unsupported.locator('#dockIconToggle').count(), 0);
 });

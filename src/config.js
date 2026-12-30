@@ -5,6 +5,7 @@ const VERSION = 1;
 // These values refer to the local computer or can include proxy credentials.
 const local = new Set([
   'autoStart',
+  'hideDockIcon',
   'updateProxyEnabled',
   'updateProxyUrl',
   'customSoundPath',

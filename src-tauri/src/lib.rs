@@ -159,6 +159,7 @@ struct LockStateInner {
     secondary_failures: HashMap<MonitorGeometry, SecondaryFailures>,
 }
 struct LockState(Mutex<LockStateInner>);
+struct DockIconState(Mutex<bool>);
 
 #[derive(Default)]
 struct SecondaryFailures {
@@ -606,6 +607,25 @@ fn freeze_active_timers(state: &mut TimerState, now: Instant) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dock_icon_visibility_only_hides_when_requested_outside_lock_sessions() {
+        assert!(should_show_dock_icon(false, false));
+        assert!(should_show_dock_icon(false, true));
+        assert!(!should_show_dock_icon(true, false));
+        assert!(should_show_dock_icon(true, true));
+    }
+
+    #[test]
+    fn hide_dock_icon_setting_requires_literal_boolean_true() {
+        assert!(parse_hide_dock_icon(r#"{"hideDockIcon":true}"#));
+        assert!(parse_hide_dock_icon("\u{feff}{\"hideDockIcon\":true}"));
+        assert!(!parse_hide_dock_icon(r#"{"hideDockIcon":false}"#));
+        assert!(!parse_hide_dock_icon(r#"{"hideDockIcon":"true"}"#));
+        assert!(!parse_hide_dock_icon(r#"{}"#));
+        assert!(!parse_hide_dock_icon(""));
+        assert!(!parse_hide_dock_icon("not json"));
+    }
 
     fn interval_timer(interval: u64, reset_time: Instant) -> TaskTimer {
         TaskTimer {
@@ -2202,6 +2222,64 @@ fn was_started_silent() -> bool {
     std::env::args().any(|arg| arg == "--silent")
 }
 
+fn parse_hide_dock_icon(content: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(content.trim_start_matches('\u{feff}'))
+        .ok()
+        .and_then(|value| value.get("hideDockIcon").and_then(|v| v.as_bool()))
+        .unwrap_or(false)
+}
+
+fn load_persisted_hide_dock_icon() -> bool {
+    fs::read_to_string(get_settings_path())
+        .map(|text| parse_hide_dock_icon(&text))
+        .unwrap_or(false)
+}
+
+fn should_show_dock_icon(hide_dock_icon: bool, lock_active: bool) -> bool {
+    !hide_dock_icon || lock_active
+}
+
+#[cfg(target_os = "macos")]
+fn apply_dock_icon_policy(app: &AppHandle) {
+    use tauri::ActivationPolicy;
+
+    let hidden = *app.state::<DockIconState>().0.lock().unwrap();
+    let in_lock = app.state::<LockState>().0.lock().unwrap().session.is_some();
+    let policy = if should_show_dock_icon(hidden, in_lock) {
+        ActivationPolicy::Regular
+    } else {
+        ActivationPolicy::Accessory
+    };
+    // Switching NSActivationPolicy can drop key focus from an open window.
+    let focused = app
+        .webview_windows()
+        .into_values()
+        .find(|window| window.is_focused().unwrap_or(false));
+    if let Err(error) = app.set_activation_policy(policy) {
+        eprintln!("Dock activation policy update failed: {error}");
+    } else if let Some(window) = focused {
+        let _ = window.set_focus();
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn apply_dock_icon_policy(_app: &AppHandle) {}
+
+#[tauri::command]
+fn supports_dock_icon_hiding() -> bool {
+    cfg!(target_os = "macos")
+}
+
+#[tauri::command]
+fn set_dock_icon_hidden(window: tauri::WebviewWindow, app: AppHandle, hidden: bool) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("main window required".into());
+    }
+    *app.state::<DockIconState>().0.lock().unwrap() = hidden;
+    apply_dock_icon_policy(&app);
+    Ok(())
+}
+
 fn play_custom_audio_file(file_path: &str) -> Result<(), String> {
     use rodio::{Decoder, OutputStreamBuilder, Sink};
     use std::fs::File;
@@ -2846,6 +2924,9 @@ fn enter_lock_mode(
         let _ = floating.hide();
     }
 
+    // Restore a regular Dock presence before entering a fullscreen Space so the
+    // lock window activates reliably, then hide it again when lock mode exits.
+    apply_dock_icon_policy(&app);
     let _ = window.unminimize();
     let _ = window.show();
     let _ = window.set_fullscreen(true);
@@ -2933,6 +3014,7 @@ fn finish_lock_mode(app: &AppHandle, generation: u64, pause: bool) -> bool {
             let _ = window.show();
         }
     }
+    apply_dock_icon_policy(app);
     true
 }
 
@@ -2953,6 +3035,8 @@ pub fn run() {
             settings_io::import_settings,
             settings_io::export_settings,
             was_started_silent,
+            supports_dock_icon_hiding,
+            set_dock_icon_hidden,
             play_notification_sound,
             test_custom_sound,
             show_notification,
@@ -3009,7 +3093,9 @@ pub fn run() {
         })))
         .manage(tray_menu::MenuState::default())
         .manage(LanguageState(Mutex::new("zh-CN".to_string())))
+        .manage(DockIconState(Mutex::new(load_persisted_hide_dock_icon())))
         .setup(|app| {
+            apply_dock_icon_policy(app.handle());
             let menu = Menu::new(app)?;
             app.manage(tray_menu::NativeMenu(menu.clone()));
             tray_menu::rebuild(app.handle());
