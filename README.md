@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="#下载与安装"><img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-334155?style=flat" alt="支持 Windows、macOS 和 Linux"></a>
-  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.11.1-1677de?style=flat" alt="版本 1.11.1"></a>
+  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.11.2-1677de?style=flat" alt="版本 1.11.2"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-087f72?style=flat" alt="MIT 许可证"></a>
 </p>
 
@@ -92,6 +92,8 @@
 | macOS | Apple 芯片选 `_aarch64.dmg`，Intel 芯片选 `_x64.dmg` |
 | Linux x86-64 | Debian / Ubuntu 选 `_amd64.deb`，也可下载 `_amd64.AppImage` 并赋予执行权限 |
 
+**macOS 首次打开**　如果 v1.11.1 提示“已损坏”，请下载新版 DMG，重新将应用拖入「应用程序」。本版采用临时签名，未经 Apple 公证。遇到安全提示时，请参阅 [Apple 的说明](https://support.apple.com/zh-cn/102445)。
+
 <details>
 <summary>在 Windows 上用 Scoop 安装或更新</summary>
 
@@ -126,6 +128,10 @@ npm run tauri dev
 
 <details open>
 <summary>版本记录</summary>
+
+### v1.11.2 (2026-12-30)
+
+- 修复 macOS 应用包签名不完整的问题（[#35](https://github.com/kaima2022/Health-reminder/issues/35)，感谢 [@Lucentio-Huang](https://github.com/Lucentio-Huang) 提交 [#36](https://github.com/kaima2022/Health-reminder/pull/36)）。发布前会分别检查 Apple 芯片和 Intel 镜像内的应用签名及资源完整性。
 
 ### v1.11.1 (2026-12-28)
 

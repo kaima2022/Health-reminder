@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="#installation"><img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-334155?style=flat" alt="Windows, macOS and Linux"></a>
-  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.11.1-1677de?style=flat" alt="Version 1.11.1"></a>
+  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.11.2-1677de?style=flat" alt="Version 1.11.2"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-087f72?style=flat" alt="MIT license"></a>
 </p>
 
@@ -92,6 +92,8 @@ Open **Assets** on the [latest release](https://github.com/kaima2022/Health-remi
 | macOS | `_aarch64.dmg` for Apple silicon or `_x64.dmg` for Intel |
 | Linux x86-64 | `_amd64.deb` for Debian or Ubuntu, or `_amd64.AppImage` (make it executable before running) |
 
+**First launch on macOS**　If v1.11.1 was reported as damaged, download the new DMG and drag the app into Applications again. This release is ad hoc signed and has not been notarized by Apple. See [Apple’s guidance](https://support.apple.com/en-us/102445) if macOS displays a security alert.
+
 <details>
 <summary>Install or update with Scoop on Windows</summary>
 
@@ -126,6 +128,10 @@ Use `npm run tauri build -- --no-bundle` to build the executable locally. Run `n
 
 <details open>
 <summary>Version history</summary>
+
+### v1.11.2 (2026-12-30)
+
+- Fixed incomplete macOS app bundle signatures ([#35](https://github.com/kaima2022/Health-reminder/issues/35)). Both Apple silicon and Intel disk images now undergo signature and resource checks before upload. Thanks to [@Lucentio-Huang](https://github.com/Lucentio-Huang) for [#36](https://github.com/kaima2022/Health-reminder/pull/36).
 
 ### v1.11.1 (2026-12-28)
 
