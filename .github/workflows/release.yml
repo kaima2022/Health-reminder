@@ -117,6 +117,10 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: Use ad-hoc signing for unsigned macOS bundles
+        if: runner.os == 'macOS' && secrets.APPLE_CERTIFICATE == '' && secrets.APPLE_SIGNING_IDENTITY == ''
+        run: echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
+
       - name: Build and Release
         uses: tauri-apps/tauri-action@v0
         env:
