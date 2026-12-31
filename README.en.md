@@ -45,6 +45,62 @@
 - Start with reminders to stand up, drink water, and rest your eyes. Add custom tasks that repeat at intervals or at set times each day.
 - Check the countdown, pause a task, or resume it from the floating window without switching apps.
 
+<details id="features">
+<summary><strong>Full feature list</strong></summary>
+
+### Tasks and scheduling
+
+- **Built-in reminders** prompt you to stand up every 45 minutes, drink water every 60 minutes and rest your eyes every 20 minutes by default.
+- **Custom tasks** can be added, renamed and deleted. Enable, disable or reschedule any built-in or custom task independently.
+- **Interval and daily schedules** let you choose a repeat interval in minutes or one or more local times each day. Separate multiple times with commas, as in `10:30, 15:30`.
+- **Task order** stays in sync with the tray menu. Drag a task or use ↑ / ↓ to move it without resetting the timer.
+
+### Timers, statistics and reminder rules
+
+- **Independent timers** let you pause, resume or reset one task or all reminders. A reset preserves paused states and scheduled daily times.
+- **The dashboard** shows the next countdown, each task’s progress and time remaining, plus breaks taken, drinks taken and work minutes.
+- **Idle detection** can reset and pause interval timers while you’re away and start a fresh interval when you return. The default threshold is 5 minutes. On Linux, idle detection requires X11.
+- **Windows screen locking** pauses timers until you unlock the computer. Tasks you paused manually stay paused.
+- **Merge Tasks** combines nearby reminders into one break. The default threshold is 60 seconds. Paused and snoozed tasks are excluded. Daily reminders included early won’t repeat at the original time.
+- **Merged break duration** defaults to the first reminder’s duration. You can choose the longest break instead. The first reminder always sets the snooze duration.
+
+### Notifications and full-screen breaks
+
+- **System notifications** can give advance warning. Set the lead time in seconds per task, or use 0 to turn it off. Preview or mute the sound, choose a local audio file or restore the default.
+- **Multi-monitor breaks** show the same countdown on every screen and pause other interval timers. Each task has its own break duration.
+- **Break screen appearance** includes a custom background image and independent fade-in and fade-out times from 0 to 5 seconds. Set either to 0 to disable it.
+- **Automatic unlock** ends the break when the countdown reaches zero. For manual confirmation, click the button or press Enter or Space. If the screen stops responding, the app tries to exit full screen and restore the timers.
+- **Snooze duration** is set in minutes for each task. You can snooze once by default. Set the maximum number of snoozes to 0 to disable snoozing.
+- **Pause and emergency unlock** let you leave a break early. Hold the unlock button for 3 seconds or choose “Pause All Reminders.” Interrupted breaks don’t count as completed.
+- **Force Rest Mode** disables pause and emergency unlock during breaks. The configured snooze limit still applies.
+- **Windows media controls** leave playback alone by default. You can pause only sessions Windows identifies as video or pause all playing media.
+
+### Floating window and custom countdowns
+
+- **The always-on-top timer** follows the next reminder or a task you select. Switch, pause, resume or reset tasks, open the main window or hide the timer.
+- **Custom countdowns** let you name a one-time event and set its date and time. The floating window sends a system notification and plays the reminder sound when time is up.
+- **Size and colors** are adjustable. Drag or resize the window, change its width, font size and opacity, or choose a preset, a transparent theme or custom background and text colors.
+- **Auto-hide at Edge** collapses the window when the pointer moves away and reveals it on hover, including at the boundary between two monitors.
+
+### Keyboard shortcuts and background operation
+
+- **Global shortcuts** are available on Windows, macOS and Linux X11 and are off by default. Assign separate shortcuts to show or hide the main window and the floating timer. The app checks for conflicts and briefly displays feedback after each action.
+- **Timer shortcuts** can control all reminders or an individual task. Tap to pause or resume, or hold for 3 seconds to reset the corresponding timers.
+- **Break shortcuts** for snooze and emergency unlock work only on the break screen. Unlock requires a 3-second hold. Force Rest Mode and snooze limits still apply.
+- **The system tray** keeps reminders accessible after you close the main window. Check remaining times and shortcuts, toggle windows, pause or resume all reminders, reset one or all tasks, restart the app or quit.
+- **Start on Boot** launches the app at sign-in. Enable Silent Auto Start to go straight to the tray.
+- **The macOS menu bar** lets you reopen the main window even if you hide the Dock icon. The icon reappears temporarily during full-screen breaks.
+
+### Interface, settings and updates
+
+- **Languages and themes** include Simplified Chinese, English, light mode and dark mode. Collapse advanced settings to keep the basics in view. Preferences are saved locally.
+- **JSON import and export** let you transfer tasks, their order, shortcuts and preferences. You can also import older `settings.json` files. The app validates the file and asks before replacing your settings.
+- **Device-specific settings** for startup, the Dock icon, the update proxy, sound files and background images stay on each computer. Statistics and live timer progress are excluded from backups.
+- **Update checks** run at startup or on demand. When a compatible package is available, the app can download it, install it and restart. Windows also supports installation and updates via Scoop.
+- **The update proxy** supports HTTP, HTTPS and SOCKS5 for checks and downloads, with a built-in connection test.
+
+</details>
+
 ## Demo
 
 <p align="center">
