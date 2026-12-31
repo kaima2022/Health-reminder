@@ -1012,11 +1012,21 @@ body.shortcut-notice #app {
 }
 
 body.resting {
-  background: transparent;
+  background: #18181b;
+  height: 100vh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body.resting #app {
+  height: 100vh;
+  padding: 0;
+  max-width: none;
+  overflow: hidden;
 }
 
 body.resting #app > :not(.lock-screen) {
-  visibility: hidden;
+  display: none;
 }
 
 .lock-screen {

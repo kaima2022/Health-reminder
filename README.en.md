@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="#installation"><img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-334155?style=flat" alt="Windows, macOS and Linux"></a>
-  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.11.3-1677de?style=flat" alt="Version 1.11.3"></a>
+  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.11.4-1677de?style=flat" alt="Version 1.11.4"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-087f72?style=flat" alt="MIT license"></a>
 </p>
 
@@ -184,6 +184,13 @@ Use `npm run tauri build -- --no-bundle` to build the executable locally. Run `n
 
 <details open>
 <summary>Version history</summary>
+
+### v1.11.4 (2026-12-31)
+
+- Fixed white edges, scrollbars and incomplete screen coverage during breaks on macOS. After a break, the main window regains its original size, position and title bar controls. A hidden window stays hidden. ([#41](https://github.com/kaima2022/Health-reminder/issues/41), [#42](https://github.com/kaima2022/Health-reminder/pull/42))
+- Fixed the missing platform error when checking for updates on Apple silicon and Intel Macs. Each architecture now has a signed update package. For manual installation, choose the DMG. ([#39](https://github.com/kaima2022/Health-reminder/issues/39), [#40](https://github.com/kaima2022/Health-reminder/pull/40))
+
+Thanks to [@Lucentio-Huang](https://github.com/Lucentio-Huang) for reporting both issues and contributing the fixes.
 
 ### v1.11.3 (2026-12-31)
 
