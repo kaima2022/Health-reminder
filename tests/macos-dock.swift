@@ -19,7 +19,7 @@ struct Failure: Error, CustomStringConvertible {
 func windowFrames(_ pid: pid_t) -> [CGRect] {
     let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
                                             kCGNullWindowID) as? [[String: Any]] ?? []
-    return windows.compactMap { window -> CGSize? in
+    return windows.compactMap { window -> CGRect? in
         guard window[kCGWindowOwnerPID as String] as? Int == Int(pid),
               let bounds = window[kCGWindowBounds as String] as? [String: Any],
               let x = bounds["X"] as? CGFloat, let y = bounds["Y"] as? CGFloat,
