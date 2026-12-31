@@ -973,3 +973,40 @@ test('an import cannot unhide a Dock icon on a Mac that keeps it hidden', async 
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.settings).hideDockIcon), true);
   assert.deepEqual(await page.evaluate(() => backend.dockCalls), [true]);
 });
+
+test('lock screen covers the viewport without scrollbars and restores main UI on exit', async t => {
+  const page = await openMain(t);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await startBreak(page);
+  await page.locator('.lock-screen.show').waitFor();
+
+  const during = await page.evaluate(() => {
+    const rect = document.querySelector('.lock-screen').getBoundingClientRect();
+    return {
+      overflowY: getComputedStyle(document.body).overflowY,
+      scrollHeight: document.scrollingElement.scrollHeight,
+      innerWidth: window.innerWidth,
+      innerHeight: window.innerHeight,
+      left: rect.left,
+      right: rect.right,
+      top: rect.top,
+      bottom: rect.bottom,
+    };
+  });
+  assert.equal(during.overflowY, 'hidden');
+  assert.ok(during.scrollHeight <= during.innerHeight, `document overflows viewport: ${during.scrollHeight} > ${during.innerHeight}`);
+  assert.deepEqual([during.left, during.top, during.right, during.bottom], [0, 0, during.innerWidth, during.innerHeight]);
+
+  await page.locator('#lockSnoozeBtn').click();
+  await page.waitForFunction(() => !document.body.classList.contains('resting'));
+  const after = await page.evaluate(() => {
+    const header = document.querySelector('.header');
+    const style = getComputedStyle(header);
+    return {
+      visible: style.display !== 'none' && style.visibility !== 'hidden' && header.getBoundingClientRect().height > 0,
+      lockShown: Boolean(document.querySelector('.lock-screen.show')),
+    };
+  });
+  assert.equal(after.visible, true);
+  assert.equal(after.lockShown, false);
+});

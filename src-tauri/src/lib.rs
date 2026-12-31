@@ -2852,10 +2852,12 @@ fn enter_lock_mode(
     dock::sync_for_lock(&app);
     let _ = window.unminimize();
     let _ = window.show();
-    let _ = window.set_fullscreen(true);
+    // Simple fullscreen avoids macOS Space transitions on the main window and
+    // delegates to native fullscreen on other platforms. Style-mask changes via
+    // set_closable/set_minimizable are unnecessary: close requests are prevented
+    // and the lock watchdog re-shows and unminimizes the main window.
+    let _ = window.set_simple_fullscreen(true);
     let _ = window.set_always_on_top(true);
-    let _ = window.set_closable(false);
-    let _ = window.set_minimizable(false);
     let _ = window.set_focus();
 
     if start_secondary {
@@ -2918,17 +2920,16 @@ fn finish_lock_mode(app: &AppHandle, generation: u64, pause: bool) -> bool {
     }
 
     if let Some(window) = app.get_webview_window("main") {
-        if !session.restore_main {
-            let _ = window.hide();
-        }
-        let _ = window.set_fullscreen(false);
+        // Leave fullscreen before hiding or showing so the restored window frame
+        // and style mask are settled.
+        let _ = window.set_simple_fullscreen(false);
         let _ = window.set_always_on_top(false);
-        let _ = window.set_closable(true);
-        let _ = window.set_minimizable(true);
 
         if session.restore_main {
             let _ = window.show();
             let _ = window.set_focus();
+        } else {
+            let _ = window.hide();
         }
     }
 
