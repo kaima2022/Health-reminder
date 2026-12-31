@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="#installation"><img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-334155?style=flat" alt="Windows, macOS and Linux"></a>
-  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.11.2-1677de?style=flat" alt="Version 1.11.2"></a>
+  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.11.3-1677de?style=flat" alt="Version 1.11.3"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-087f72?style=flat" alt="MIT license"></a>
 </p>
 
@@ -128,6 +128,10 @@ Use `npm run tauri build -- --no-bundle` to build the executable locally. Run `n
 
 <details open>
 <summary>Version history</summary>
+
+### v1.11.3 (2026-12-31)
+
+- On macOS, enable **Hide Dock Icon** to keep Health Reminder in the menu bar. The Dock icon returns during full-screen breaks and hides again afterward. This setting is off by default. Thanks to [@Lucentio-Huang](https://github.com/Lucentio-Huang) for [#37](https://github.com/kaima2022/Health-reminder/issues/37) and [#38](https://github.com/kaima2022/Health-reminder/pull/38).
 
 ### v1.11.2 (2026-12-30)
 

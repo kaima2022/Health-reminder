@@ -21,13 +21,17 @@ env:
 jobs:
   verify-macos:
     if: startsWith(github.ref, 'refs/heads/verify/macos-')
-    runs-on: macos-latest
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        target: [aarch64-apple-darwin, x86_64-apple-darwin]
+        include:
+          - target: aarch64-apple-darwin
+            runner: macos-latest
+          - target: x86_64-apple-darwin
+            runner: macos-15-intel
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,8 +44,24 @@ jobs:
         with:
           targets: ${{ matrix.target }}
       - run: npm ci
+      - name: Check window behavior and macOS shortcut labels
+        if: runner.arch == 'ARM64'
+        run: |
+          npx playwright install chromium --only-shell
+          npm test
       - name: Build and verify the app inside the DMG without release credentials
+        id: macos
         run: bash .github/scripts/build-macos.sh "${{ matrix.target }}"
+      - name: Check Dock policy across startup and a full-screen break
+        timeout-minutes: 5
+        env:
+          DMG: ${{ steps.macos.outputs.dmg }}
+        run: |
+          mount=$(mktemp -d)
+          hdiutil attach "$DMG" -readonly -nobrowse -noautoopen -mountpoint "$mount"
+          trap 'hdiutil detach "$mount" -quiet' EXIT
+          ditto "$mount/health-reminder.app" "$RUNNER_TEMP/health-reminder.app"
+          swift tests/macos-dock.swift "$RUNNER_TEMP/health-reminder.app"
 
   check:
     runs-on: windows-latest

@@ -46,6 +46,7 @@ const DEFAULT_SETTINGS = {
   customSoundPath: '',
   autoStart: false,
   silentAutoStart: true,
+  hideDockIcon: false,
   lockScreenEnabled: false,
   lockFadeInMs: 400,
   lockFadeOutMs: 300,
@@ -81,6 +82,8 @@ const DEFAULT_SETTINGS = {
 };
 
 let settings = structuredClone(DEFAULT_SETTINGS);
+let supportsDockIconHiding = false;
+let dockChangePending = false;
 let configBusy = false;
 let applyingConfig = false;
 let countdowns = {};  // 现在由后端事件更新
@@ -1288,7 +1291,8 @@ function getCustomCountdownRemaining() {
 }
 
 function showMessage(type, text, timeout = 3500) {
-  notificationMessage = { type, text };
+  const message = { type, text };
+  notificationMessage = message;
   if (document.body.classList.contains('floating-mode')) {
     updateFloatingUI();
   } else {
@@ -1296,6 +1300,7 @@ function showMessage(type, text, timeout = 3500) {
   }
   if (timeout > 0) {
     setTimeout(() => {
+      if (notificationMessage !== message) return;
       notificationMessage = null;
       if (document.body.classList.contains('floating-mode')) {
         updateFloatingUI();
@@ -1707,6 +1712,16 @@ async function init() {
     setLocale(settings.language);
   }
 
+  supportsDockIconHiding = await invoke('supports_dock_icon_hiding').catch(() => false);
+  if (supportsDockIconHiding) {
+    try {
+      await invoke('set_dock_icon_hidden', { hidden: settings.hideDockIcon });
+    } catch {
+      settings.hideDockIcon = false;
+      showMessage('warning', t('settings.dockIconFailed'));
+    }
+  }
+
   // 通知后端更新托盘菜单语言（确保启动时托盘菜单语言与界面一致）
   invoke('update_tray_language', { language: settings.language }).catch(() => {});
 
@@ -2017,6 +2032,7 @@ async function loadSettings() {
   if (settings.mergeDurationStrategy !== 'longest') settings.mergeDurationStrategy = 'first';
   settings.lockFadeInMs = fadeTime(settings.lockFadeInMs);
   settings.lockFadeOutMs = fadeTime(settings.lockFadeOutMs);
+  settings.hideDockIcon = settings.hideDockIcon === true;
   
   const savedStats = localStorage.getItem('reminder_stats');
   if (savedStats) {
@@ -2085,7 +2101,7 @@ async function applyImportedSettings() {
 }
 
 async function transferConfig(importing) {
-  if (configBusy || lockScreenState.active) return;
+  if (configBusy || dockChangePending || lockScreenState.active) return;
   configBusy = true;
   let errorText = t(importing ? 'config.readFailed' : 'config.writeFailed');
   try {
@@ -3353,6 +3369,18 @@ function renderFullUI() {
           <div class="toggle ${settings.silentAutoStart ? 'active' : ''}" id="silentAutoStartToggle"></div>
         </div>
 
+        ${supportsDockIconHiding ? `
+        <div class="setting-row">
+          <div class="setting-info">
+            <label for="dockIconToggle">${t('settings.hideDockIcon')}</label>
+            <span id="dockIconHelp" class="setting-desc">${t('settings.hideDockIconDesc')}</span>
+          </div>
+          <button type="button" role="switch" id="dockIconToggle" aria-describedby="dockIconHelp"
+            aria-checked="${settings.hideDockIcon}" class="toggle ${settings.hideDockIcon ? 'active' : ''}"
+            ${dockChangePending ? 'disabled' : ''}></button>
+        </div>
+        ` : ''}
+
         <div class="setting-row">
           <div class="setting-info">
             <label>${t('settings.floatingWindow')}</label>
@@ -3885,6 +3913,30 @@ function updateFloatingUI() {
   metaEl.textContent = getFloatingMetaText(task);
 }
 
+async function toggleDockIcon(button) {
+  if (dockChangePending || applyingConfig || lockScreenState.active) return;
+  const previous = settings.hideDockIcon;
+  const next = !previous;
+  dockChangePending = true;
+  button.disabled = true;
+  let warning;
+  try {
+    await invoke('set_dock_icon_hidden', { hidden: next });
+    settings.hideDockIcon = next;
+    if (!await saveSettings()) {
+      settings.hideDockIcon = previous;
+      await invoke('set_dock_icon_hidden', { hidden: previous });
+      warning = t('config.writeFailed');
+    }
+  } catch {
+    warning = t('settings.dockIconFailed');
+  } finally {
+    dockChangePending = false;
+  }
+  if (warning) showMessage('warning', warning);
+  else showMessage('success', t(next ? 'settings.hideDockIconEnabledHint' : 'settings.dockIconRestored'));
+}
+
 function bindEvents() {
   document.getElementById('shortcutSettingsBtn').onclick = editShortcuts;
   document.getElementById('exportConfig').onclick = () => transferConfig(false);
@@ -3949,6 +4001,8 @@ function bindEvents() {
         settings.silentAutoStart = !settings.silentAutoStart;
         el.classList.toggle('active', settings.silentAutoStart);
         saveSettings();
+      } else if (el.id === 'dockIconToggle') {
+        await toggleDockIcon(el);
       } else if (el.id === 'floatingWindowToggle') {
         await setFloatingEnabled(!settings.floatingWindowEnabled).catch(console.error);
       } else if (el.id === 'floatingAutoHideToggle') {

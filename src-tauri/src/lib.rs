@@ -17,6 +17,7 @@ use tauri::{
 use tauri_plugin_notification::NotificationExt;
 use url::form_urlencoded;
 
+mod dock;
 mod notice;
 mod settings_io;
 mod shortcuts;
@@ -2846,6 +2847,9 @@ fn enter_lock_mode(
         let _ = floating.hide();
     }
 
+    // Restore a regular Dock presence before entering a fullscreen Space so the
+    // lock window activates reliably, then hide it again when lock mode exits.
+    dock::sync_for_lock(&app);
     let _ = window.unminimize();
     let _ = window.show();
     let _ = window.set_fullscreen(true);
@@ -2933,11 +2937,12 @@ fn finish_lock_mode(app: &AppHandle, generation: u64, pause: bool) -> bool {
             let _ = window.show();
         }
     }
+    dock::sync_for_lock(app);
     true
 }
 
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -2953,6 +2958,8 @@ pub fn run() {
             settings_io::import_settings,
             settings_io::export_settings,
             was_started_silent,
+            dock::supports_dock_icon_hiding,
+            dock::set_dock_icon_hidden,
             play_notification_sound,
             test_custom_sound,
             show_notification,
@@ -3048,12 +3055,7 @@ pub fn run() {
                         ..
                     } = event
                     {
-                        let app = tray.app_handle();
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.unminimize();
-                            let _ = window.show();
-                            let _ = window.set_focus();
-                        }
+                        let _ = show_main_window(tray.app_handle().clone());
                     }
                 })
                 .build(app)?;
@@ -3077,15 +3079,14 @@ pub fn run() {
             }
         })
         .build(tauri::generate_context!())
-        .expect("error while building tauri application")
-        .run(|_app_handle, _event| {
-            #[cfg(target_os = "macos")]
-            if let tauri::RunEvent::Reopen { .. } = _event {
-                if let Some(window) = _app_handle.get_webview_window("main") {
-                    let _ = window.unminimize();
-                    let _ = window.show();
-                    let _ = window.set_focus();
-                }
-            }
-        });
+        .expect("error while building tauri application");
+
+    #[cfg(target_os = "macos")]
+    let app = dock::configure_startup(app);
+    app.run(|_app_handle, _event| {
+        #[cfg(target_os = "macos")]
+        if let tauri::RunEvent::Reopen { .. } = _event {
+            let _ = show_main_window(_app_handle.clone());
+        }
+    });
 }

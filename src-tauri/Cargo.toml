@@ -1,6 +1,6 @@
 [package]
 name = "health-reminder"
-version = "1.11.2"
+version = "1.11.3"
 description = "健康提醒助手 - 久坐、喝水、护眼提醒"
 authors = ["you"]
 edition = "2021"
@@ -34,6 +34,8 @@ windows = { version = "0.58", features = ["Foundation_Collections", "Media_Contr
 
 [target.'cfg(target_os = "macos")'.dependencies]
 core-foundation = "0.9"
+dispatch2 = { version = "0.3", default-features = false, features = ["std", "objc2"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSRunningApplication"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 x11 = { version = "2.21", features = ["xlib", "xss"] }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Avoid a transient Dock tile before the user's launch preference is read.
+         Tauri selects Regular at launch unless the user opted into Accessory. -->
+    <key>LSUIElement</key>
+    <true/>
+</dict>
+</plist>

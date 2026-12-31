@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="#下载与安装"><img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-334155?style=flat" alt="支持 Windows、macOS 和 Linux"></a>
-  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.11.2-1677de?style=flat" alt="版本 1.11.2"></a>
+  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.11.3-1677de?style=flat" alt="版本 1.11.3"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-087f72?style=flat" alt="MIT 许可证"></a>
 </p>
 
@@ -128,6 +128,10 @@ npm run tauri dev
 
 <details open>
 <summary>版本记录</summary>
+
+### v1.11.3 (2026-12-31)
+
+- macOS 新增「隐藏 Dock 图标」开关，默认关闭。开启后可从菜单栏打开主窗口，全屏休息时会临时显示 Dock 图标，结束后自动隐藏。感谢 [@Lucentio-Huang](https://github.com/Lucentio-Huang) 提出 [#37](https://github.com/kaima2022/Health-reminder/issues/37) 并提交 [#38](https://github.com/kaima2022/Health-reminder/pull/38)。
 
 ### v1.11.2 (2026-12-30)
 

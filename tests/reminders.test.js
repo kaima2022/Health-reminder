@@ -5,6 +5,7 @@ import { build } from 'vite';
 
 let browser;
 const assets = new Map();
+const altKey = process.platform === 'darwin' ? 'Option' : 'Alt';
 
 before(async () => {
   const { output } = await build({
@@ -26,7 +27,7 @@ before(async () => {
 
 after(() => browser?.close());
 
-async function openMain(t, options = {}) {
+async function openMain(t, options = {}, platform = {}) {
   const context = await browser.newContext({ baseURL: 'http://localhost' });
   const errors = [];
   context.on('weberror', event => errors.push(event.error().message));
@@ -52,6 +53,7 @@ async function openMain(t, options = {}) {
   await page.addInitScript(settings => {
     if (!localStorage.getItem('settings')) localStorage.setItem('settings', JSON.stringify(settings));
   }, { floatingWindowEnabled: true, advancedSettingsOpen: true, lockFadeInMs: 0, lockFadeOutMs: 0, ...options });
+  await page.addInitScript(value => { window.testPlatform = value; }, platform);
   await page.goto('/');
   await page.waitForFunction(() => window.backend?.ready);
   return page;
@@ -245,7 +247,7 @@ test('shortcuts are opt-in, editable, persistent, and conflict safe', async t =>
   await page.keyboard.press('p');
   assert.match(await error.textContent(), /组合键/);
   await page.keyboard.press('Control+Alt+p');
-  assert.equal(await toggle.innerText(), 'Ctrl + Alt + P');
+  assert.equal(await toggle.innerText(), `Ctrl + ${altKey} + P`);
   await water.click();
   await page.keyboard.press('Control+Alt+p');
   assert.match(await error.textContent(), /已用于/);
@@ -264,7 +266,7 @@ test('shortcuts are opt-in, editable, persistent, and conflict safe', async t =>
   await page.keyboard.press('Alt+F8');
   await page.evaluate(() => { backend.occupied = 'alt+F8'; });
   await save.click();
-  assert.match(await error.textContent(), /Alt \+ F8/);
+  assert.ok((await error.textContent()).includes(`${altKey} + F8`));
   assert.deepEqual(await page.evaluate(() => backend.shortcuts), registered);
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.settings).shortcuts.bindings['task:water']), registered[1]);
   await water.click();
@@ -430,6 +432,7 @@ test('export and import transfer tasks, bindings and preferences but preserve de
   assert.equal(backup.settings.tasks.length, 3);
   for (const key of [
     'autoStart',
+    'hideDockIcon',
     'customSoundPath',
     'lockScreenBgImage',
     'updateProxyUrl',
@@ -448,6 +451,7 @@ test('export and import transfer tasks, bindings and preferences but preserve de
   next.lockFadeInMs = 750;
   next.updateProxyUrl = 'https://ignored.invalid/';
   next.autoStart = true;
+  next.hideDockIcon = true;
   await page.evaluate(file => {
     backend.imported = '\uFEFF' + JSON.stringify(file);
     backend.approve = true;
@@ -460,6 +464,7 @@ test('export and import transfer tasks, bindings and preferences but preserve de
     ['eye', 'water', 'sit']
   );
   assert.equal(saved.autoStart, false);
+  assert.equal(saved.hideDockIcon, false);
   assert.equal(saved.customSoundPath, 'C:/local.wav');
   assert.match(saved.updateProxyUrl, /secret/);
   assert.equal(await page.locator('body').getAttribute('data-theme'), 'dark');
@@ -573,10 +578,10 @@ test('window bindings toggle once per press and update the floating setting and 
   const bindings = { ...shortcuts.bindings, main: 'alt+F8', floating: 'shift+control+KeyF' };
   const page = await openMain(t, { shortcuts: { enabled: true, bindings }, language: 'en-US' });
   assert.deepEqual(await page.evaluate(() => backend.hints), {
-    toggle: 'Ctrl + Alt + P',
-    main: 'Alt + F8',
+    toggle: `Ctrl + ${altKey} + P`,
+    main: `${altKey} + F8`,
     floating: 'Shift + Ctrl + F',
-    'task:water': 'Ctrl + Alt + W',
+    'task:water': `Ctrl + ${altKey} + W`,
   });
   for (const key of [bindings.main, bindings.floating]) {
     await keyEvent(page, key, true);
@@ -760,7 +765,7 @@ test('release after holding for a reset is ignored when a task is disabled mid-p
   await keyEvent(page, shortcuts.bindings['task:water'], false);
   assert.deepEqual(await page.evaluate(() => backend.resets), []);
   assert.deepEqual(await page.evaluate(() => backend.notices), []);
-  assert.deepEqual(await page.evaluate(() => backend.hints), { toggle: 'Ctrl + Alt + P' });
+  assert.deepEqual(await page.evaluate(() => backend.hints), { toggle: `Ctrl + ${altKey} + P` });
 });
 
 test('shortcuts for both windows can be recorded and cleared in the editor', async t => {
@@ -871,4 +876,100 @@ test('floating size and task survive edge auto-hide and a main-window preference
   await main.waitForFunction(() => backend.ready);
   assert.equal(await main.locator('#floatingWidthInput').inputValue(), '330');
   assert.equal(await main.locator('#floatingFontScaleInput').inputValue(), '113');
+});
+
+test('hide Dock icon toggle applies immediately, survives reload and rolls back failures cleanly', async t => {
+  const page = await openMain(t, {}, { macOS: true });
+  const toggle = page.locator('#dockIconToggle');
+  await toggle.waitFor();
+  assert.equal(await toggle.evaluate(el => el.classList.contains('active')), false);
+  await page.evaluate(() => { backend.dockCalls = []; });
+
+  await toggle.click();
+  await page.waitForFunction(() => JSON.parse(localStorage.settings).hideDockIcon === true);
+  assert.equal(await toggle.evaluate(el => el.classList.contains('active')), true);
+  assert.deepEqual(await page.evaluate(() => backend.dockCalls), [true]);
+  assert.equal(await page.evaluate(() => backend.mainHideCount), 0);
+  await page.locator('.toast-message.success').waitFor();
+
+  // Write failure must restore both the previous setting and the native policy.
+  await page.evaluate(() => { backend.writeFailed = true; });
+  await toggle.click();
+  await page.locator('.toast-message.warning').waitFor();
+  await page.waitForFunction(() => backend.dockCalls.length === 3);
+  assert.deepEqual(await page.evaluate(() => backend.dockCalls), [true, false, true]);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.settings).hideDockIcon), true);
+  assert.equal(await toggle.evaluate(el => el.classList.contains('active')), true);
+
+  await page.evaluate(() => { backend.writeFailed = false; });
+  await toggle.click();
+  await page.waitForFunction(() => JSON.parse(localStorage.settings).hideDockIcon === false);
+  assert.equal(await toggle.evaluate(el => el.classList.contains('active')), false);
+
+  await page.reload();
+  await page.waitForFunction(() => backend.ready);
+  assert.equal(await page.locator('#dockIconToggle').evaluate(el => el.classList.contains('active')), false);
+
+});
+
+test('only macOS offers Dock settings, including on silent startup', async t => {
+  const persisted = await openMain(t, { hideDockIcon: true }, { macOS: true, silent: true });
+  assert.equal(await persisted.locator('#dockIconToggle').evaluate(el => el.classList.contains('active')), true);
+  assert.deepEqual(await persisted.evaluate(() => backend.dockCalls), [true]);
+  assert.equal(await persisted.evaluate(() => backend.mainVisible), false);
+  const malformed = await openMain(t, { hideDockIcon: 'true' }, { macOS: true });
+  assert.equal(await malformed.locator('#dockIconToggle').evaluate(el => el.classList.contains('active')), false);
+  assert.deepEqual(await malformed.evaluate(() => backend.dockCalls), [false]);
+
+  const unsupported = await openMain(t, { hideDockIcon: true });
+  assert.equal(await unsupported.locator('#dockIconToggle').count(), 0);
+  assert.deepEqual(await unsupported.evaluate(() => backend.dockCalls), []);
+});
+
+test('a rejected Dock change never persists a false success', async t => {
+  const page = await openMain(t, { language: 'en-US', hideDockIcon: false }, { macOS: true });
+  const toggle = page.getByRole('switch', { name: 'Hide Dock Icon' });
+  await page.evaluate(() => { backend.dockFailed = true; });
+  await toggle.click();
+  await page.locator('.toast-message.warning').waitFor();
+  assert.match(await page.locator('.toast-message.warning').innerText(), /Dock/);
+  assert.equal(await toggle.getAttribute('aria-checked'), 'false');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.settings).hideDockIcon), false);
+  assert.equal(await page.locator('.toast-message.success').count(), 0);
+  assert.equal(await toggle.isEnabled(), true);
+});
+
+test('rapid Dock clicks cannot race the native update or the saved setting', async t => {
+  const page = await openMain(t, {}, { macOS: true });
+  await page.evaluate(() => {
+    backend.dockBlocked = new Promise(resolve => { backend.finishDock = resolve; });
+    document.getElementById('dockIconToggle').click();
+    document.getElementById('dockIconToggle').click();
+  });
+  assert.equal(await page.locator('#dockIconToggle').isDisabled(), true);
+  assert.deepEqual(await page.evaluate(() => backend.dockCalls), [false, true]);
+  await page.evaluate(() => backend.finishDock());
+  await page.waitForFunction(() => JSON.parse(localStorage.settings).hideDockIcon === true);
+  await page.reload();
+  await page.waitForFunction(() => backend.ready);
+  assert.equal(await page.locator('#dockIconToggle').getAttribute('aria-checked'), 'true');
+  assert.deepEqual(await page.evaluate(() => backend.dockCalls), [true]);
+});
+
+test('an import cannot unhide a Dock icon on a Mac that keeps it hidden', async t => {
+  const page = await openMain(t, { hideDockIcon: true }, { macOS: true });
+  await page.locator('#exportConfig').click();
+  const backup = await page.evaluate(() => JSON.parse(backend.exported));
+  assert.ok(!Object.hasOwn(backup.settings, 'hideDockIcon'));
+  backup.settings.hideDockIcon = false;
+  backup.settings.language = 'en-US';
+  await page.evaluate(file => {
+    backend.approve = true;
+    backend.imported = JSON.stringify(file);
+  }, backup);
+  await page.locator('#importConfig').click();
+  await page.waitForFunction(() => backend.trayLanguage === 'en-US');
+  assert.equal(await page.locator('#dockIconToggle').getAttribute('aria-checked'), 'true');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.settings).hideDockIcon), true);
+  assert.deepEqual(await page.evaluate(() => backend.dockCalls), [true]);
 });

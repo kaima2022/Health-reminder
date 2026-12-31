@@ -558,6 +558,14 @@ body {
   flex-shrink: 0;
 }
 
+.setting-row button.toggle {
+  border: none;
+}
+
+.setting-row button.toggle:disabled {
+  cursor: wait;
+}
+
 .toggle.active {
   background: var(--success);
 }

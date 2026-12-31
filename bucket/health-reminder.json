@@ -1,13 +1,13 @@
 {
   "$schema": "https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json",
-  "version": "1.11.2",
+  "version": "1.11.3",
   "description": "Health Reminder - A minimalist, precise and efficient health guardian app.",
   "homepage": "https://github.com/kaima2022/Health-reminder",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/kaima2022/Health-reminder/releases/download/v1.11.2/health-reminder_1.11.2_x64-setup.exe",
-      "hash": "4f7c10f8f5823f589072f973b50af42b4546f2fe2278905a350fc97f61ce8874"
+      "url": "https://github.com/kaima2022/Health-reminder/releases/download/v1.11.3/health-reminder_1.11.3_x64-setup.exe",
+      "hash": "skip"
     }
   },
   "installer": {

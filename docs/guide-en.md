@@ -26,7 +26,7 @@ Drag the six dots on the left of a task card, or focus the handle and press ↑ 
 
 Choose **System Settings → Transfer settings → Export**. Copy the JSON file to the new device, choose **Import**, check the task count and confirm. You can also import a previous `settings.json`. Export the current settings first if you want to keep a backup.
 
-The backup includes tasks, their order, shortcuts and preferences. Statistics and active countdowns stay on the original device. Login startup, update proxy, custom sound file and background image stay local. A shortcut conflict stops the import and leaves the existing settings in place.
+The backup includes tasks, their order, shortcuts and preferences. Statistics and active countdowns stay on the original device. Login startup, Dock icon visibility on macOS, update proxy, custom sound file and background image stay local. A shortcut conflict stops the import and leaves the existing settings in place.
 
 ## When a reminder is due
 
@@ -57,6 +57,15 @@ Go to **System Settings → Keyboard shortcuts → Set up** and check **Enable s
 Global shortcuts work on Windows, macOS and Linux with X11. Avoid combinations you use for editing. If a shortcut is already in use, choose another and save again.
 
 ## Common questions
+
+<details>
+<summary>How do I keep only the menu bar icon on my Mac?</summary>
+
+Turn on **System Settings → Advanced Settings → Hide Dock Icon**. The main window stays available. After closing it, click the menu bar icon to reopen it or right-click for the menu. The Dock icon returns during full-screen breaks and hides again afterward.
+
+This option is off by default. The app remembers your choice on this Mac, including when it starts silently at login.
+
+</details>
 
 <details>
 <summary>Can I leave a full-screen break early?</summary>
