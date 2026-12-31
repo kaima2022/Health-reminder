@@ -19,9 +19,22 @@ elif [[ -z ${APPLE_SIGNING_IDENTITY:-} ]]; then
   unset APPLE_SIGNING_IDENTITY
 fi
 
+# Tauri distinguishes an unset variable from an empty string for updater keys too.
+if [[ -z ${TAURI_SIGNING_PRIVATE_KEY:-} ]]; then
+  unset TAURI_SIGNING_PRIVATE_KEY
+fi
+if [[ -z ${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:-} ]]; then
+  unset TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+fi
+
 version=$(node -p "require('./package.json').version")
 dmg="src-tauri/target/$target/release/bundle/dmg/health-reminder_${version}_${suffix}.dmg"
-npm run tauri -- build --ci --target "$target" --bundles dmg
+updater_dir="src-tauri/target/$target/release/bundle/macos"
+# Both macOS architectures produce the same default archive name, so copy the
+# updater bundle to a versioned, architecture-specific name before uploading.
+updater="$updater_dir/health-reminder_${version}_${suffix}.app.tar.gz"
+updater_sig="$updater.sig"
+npm run tauri -- build --ci --target "$target" --bundles dmg,app
 
 # Inspect the copy users will actually drag into Applications. A linker-only
 # signature on the Mach-O executable does not seal the bundle resources.
@@ -44,6 +57,28 @@ if grep -Eq 'linker-signed|Info.plist=not bound|Sealed Resources=none' <<<"$deta
   exit 1
 fi
 echo "Verified macOS bundle $version ($arch)"
+# Verify the update archive users will install in place, not just the DMG copy.
+test -s "$updater_dir/health-reminder.app.tar.gz"
+test -s "$updater_dir/health-reminder.app.tar.gz.sig"
+cp "$updater_dir/health-reminder.app.tar.gz" "$updater"
+cp "$updater_dir/health-reminder.app.tar.gz.sig" "$updater_sig"
+
+updater_extract=$(mktemp -d)
+tar -xzf "$updater" -C "$updater_extract"
+updater_app=$(find "$updater_extract" -maxdepth 3 -name '*.app' -type d -print -quit)
+if [[ -z "$updater_app" ]]; then
+  echo "No .app bundle found in updater archive" >&2
+  exit 1
+fi
+lipo "$updater_app/Contents/MacOS/health-reminder" -verify_arch "$arch"
+[[ $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$updater_app/Contents/Info.plist") == "$version" ]]
+codesign --verify --deep --strict --verbose=2 "$updater_app"
+test -s "$updater_app/Contents/_CodeSignature/CodeResources"
+rm -rf "$updater_extract"
+echo "Verified macOS updater archive $updater"
+
 if [[ -n ${GITHUB_OUTPUT:-} ]]; then
   echo "dmg=$dmg" >> "$GITHUB_OUTPUT"
+  echo "updater=$updater" >> "$GITHUB_OUTPUT"
+  echo "updater_sig=$updater_sig" >> "$GITHUB_OUTPUT"
 fi

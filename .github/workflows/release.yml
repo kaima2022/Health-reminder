@@ -126,14 +126,18 @@ jobs:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: bash .github/scripts/build-macos.sh "${{ matrix.target }}"
 
-      - name: Upload verified macOS DMG
+      - name: Upload verified macOS artifacts
         if: runner.os == 'macOS'
         env:
           GH_TOKEN: ${{ github.token }}
           DMG: ${{ steps.macos.outputs.dmg }}
-        run: gh release upload "$GITHUB_REF_NAME" "$DMG" --clobber
+          UPDATER: ${{ steps.macos.outputs.updater }}
+          UPDATER_SIG: ${{ steps.macos.outputs.updater_sig }}
+        run: gh release upload "$GITHUB_REF_NAME" "$DMG" "$UPDATER" "$UPDATER_SIG" --clobber
 
       - name: Build and Release
         if: runner.os != 'macOS'
@@ -148,6 +152,54 @@ jobs:
           releaseDraft: false
           prerelease: false
           args: --target ${{ matrix.target }}
+
+  merge-macos-updater-manifest:
+    needs: release
+    runs-on: ubuntu-latest
+    if: success()
+    permissions:
+      contents: write
+    steps:
+      - name: Merge macOS platforms into latest.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          DOWNLOAD_BASE: https://github.com/kaima2022/Health-reminder/releases/download
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/updater-manifest"
+          mkdir -p "$work"
+
+          gh release download "$RELEASE_TAG" --pattern "latest.json" --dir "$work"
+
+          arm_asset=$(gh release view "$RELEASE_TAG" --json assets --jq '[.assets[].name | select(endswith("_aarch64.app.tar.gz"))] | .[0] // empty')
+          intel_asset=$(gh release view "$RELEASE_TAG" --json assets --jq '[.assets[].name | select(endswith("_x64.app.tar.gz"))] | .[0] // empty')
+          if [[ -z "$arm_asset" || -z "$intel_asset" ]]; then
+            echo "Missing macOS updater archives on release $RELEASE_TAG" >&2
+            exit 1
+          fi
+
+          gh release download "$RELEASE_TAG" --pattern "${arm_asset}.sig" --dir "$work"
+          gh release download "$RELEASE_TAG" --pattern "${intel_asset}.sig" --dir "$work"
+
+          arm_sig=$(cat "$work/${arm_asset}.sig")
+          intel_sig=$(cat "$work/${intel_asset}.sig")
+          arm_url="$DOWNLOAD_BASE/$RELEASE_TAG/$arm_asset"
+          intel_url="$DOWNLOAD_BASE/$RELEASE_TAG/$intel_asset"
+
+          jq \
+            --arg arm_sig "$arm_sig" \
+            --arg arm_url "$arm_url" \
+            --arg intel_sig "$intel_sig" \
+            --arg intel_url "$intel_url" \
+            '.platforms["darwin-aarch64"] = {signature: $arm_sig, url: $arm_url}
+             | .platforms["darwin-aarch64-app"] = {signature: $arm_sig, url: $arm_url}
+             | .platforms["darwin-x86_64"] = {signature: $intel_sig, url: $intel_url}
+             | .platforms["darwin-x86_64-app"] = {signature: $intel_sig, url: $intel_url}' \
+            "$work/latest.json" > "$work/latest.json.tmp"
+          mv "$work/latest.json.tmp" "$work/latest.json"
+
+          gh release upload "$RELEASE_TAG" "$work/latest.json" --clobber
 
   update-scoop-hash:
     needs: release
