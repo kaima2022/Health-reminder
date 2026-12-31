@@ -31,13 +31,19 @@ jobs:
 
           ### 本次更新
 
-          - macOS 新增「隐藏 Dock 图标」开关，默认关闭。开启后可从菜单栏打开主窗口，全屏休息时会临时显示 Dock 图标，结束后自动隐藏。感谢 [@Lucentio-Huang](https://github.com/Lucentio-Huang) 提出 [#37](https://github.com/kaima2022/Health-reminder/issues/37) 并提交 [#38](https://github.com/kaima2022/Health-reminder/pull/38)。
+          - 修复 macOS 休息页右侧出现白边或滚动条、倒计时未铺满屏幕的问题。退出休息后恢复主窗口原有的大小、位置和标题栏按钮，原先隐藏的窗口继续隐藏。（[#41](https://github.com/kaima2022/Health-reminder/issues/41)、[#42](https://github.com/kaima2022/Health-reminder/pull/42)）
+          - 修复 Apple 芯片和 Intel Mac 检查更新时提示找不到平台的问题。两个架构分别提供签名更新包，手动安装仍请选择 DMG。（[#39](https://github.com/kaima2022/Health-reminder/issues/39)、[#40](https://github.com/kaima2022/Health-reminder/pull/40)）
+
+          感谢 [@Lucentio-Huang](https://github.com/Lucentio-Huang) 反馈问题并提交两项修复。
 
           **macOS 首次打开**　如果 v1.11.1 提示“已损坏”，请下载新版 DMG，重新将应用拖入「应用程序」。本版采用临时签名，未经 Apple 公证。遇到安全提示时，请参阅 [Apple 的说明](https://support.apple.com/zh-cn/102445)。
 
           ### What's changed
 
-          - On macOS, enable **Hide Dock Icon** to keep Health Reminder in the menu bar. The Dock icon returns during full-screen breaks and hides again afterward. This setting is off by default. Thanks to [@Lucentio-Huang](https://github.com/Lucentio-Huang) for [#37](https://github.com/kaima2022/Health-reminder/issues/37) and [#38](https://github.com/kaima2022/Health-reminder/pull/38).
+          - Fixed white edges, scrollbars and incomplete screen coverage during breaks on macOS. After a break, the main window regains its original size, position and title bar controls. A hidden window stays hidden. ([#41](https://github.com/kaima2022/Health-reminder/issues/41), [#42](https://github.com/kaima2022/Health-reminder/pull/42))
+          - Fixed the missing platform error when checking for updates on Apple silicon and Intel Macs. Each architecture now has a signed update package. For manual installation, choose the DMG. ([#39](https://github.com/kaima2022/Health-reminder/issues/39), [#40](https://github.com/kaima2022/Health-reminder/pull/40))
+
+          Thanks to [@Lucentio-Huang](https://github.com/Lucentio-Huang) for reporting both issues and contributing the fixes.
 
           **First launch on macOS**　If v1.11.1 was reported as damaged, download the new DMG and drag the app into Applications again. This release is ad hoc signed and has not been notarized by Apple. See [Apple’s guidance](https://support.apple.com/en-us/102445) if macOS displays a security alert.
 

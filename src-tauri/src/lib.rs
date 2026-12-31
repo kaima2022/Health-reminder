@@ -2691,9 +2691,20 @@ fn create_secondary_lock_window(
     let configure = || -> tauri::Result<()> {
         // Wry can return a handle before it has created the native window and WebView.
         window.inner_size()?;
-        window.set_position(*monitor.position())?;
-        window.set_size(*monitor.size())?;
-        window.set_fullscreen(true)
+        #[cfg(target_os = "macos")]
+        {
+            // The secondary window is already borderless. Keep it in the current
+            // Space and use the target display's scale, even before it moves.
+            let scale = monitor.scale_factor();
+            window.set_position(monitor.position().to_logical::<f64>(scale))?;
+            window.set_size(monitor.size().to_logical::<f64>(scale))
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            window.set_position(*monitor.position())?;
+            window.set_size(*monitor.size())?;
+            window.set_fullscreen(true)
+        }
     };
 
     if let Err(error) = configure() {
@@ -2784,6 +2795,19 @@ fn open_secondary_lock_windows(
     state.0.lock().unwrap().building_secondary = false;
 }
 
+fn set_main_break_window(window: &WebviewWindow, active: bool) {
+    // On macOS simple fullscreen keeps the current Space and restores the
+    // original frame and title bar. Don't change AppKit's saved button mask.
+    let _ = window.set_simple_fullscreen(active);
+    let _ = window.set_always_on_top(active);
+    #[cfg(not(target_os = "macos"))]
+    {
+        // Keep the existing native fullscreen restrictions on Windows and Linux.
+        let _ = window.set_closable(!active);
+        let _ = window.set_minimizable(!active);
+    }
+}
+
 #[tauri::command]
 fn enter_lock_mode(
     app: AppHandle,
@@ -2847,15 +2871,11 @@ fn enter_lock_mode(
         let _ = floating.hide();
     }
 
-    // Restore a regular Dock presence before entering a fullscreen Space so the
-    // lock window activates reliably, then hide it again when lock mode exits.
+    // Restore a regular Dock presence before activating the break window.
     dock::sync_for_lock(&app);
     let _ = window.unminimize();
     let _ = window.show();
-    let _ = window.set_fullscreen(true);
-    let _ = window.set_always_on_top(true);
-    let _ = window.set_closable(false);
-    let _ = window.set_minimizable(false);
+    set_main_break_window(&window, true);
     let _ = window.set_focus();
 
     if start_secondary {
@@ -2918,17 +2938,14 @@ fn finish_lock_mode(app: &AppHandle, generation: u64, pause: bool) -> bool {
     }
 
     if let Some(window) = app.get_webview_window("main") {
-        if !session.restore_main {
-            let _ = window.hide();
-        }
-        let _ = window.set_fullscreen(false);
-        let _ = window.set_always_on_top(false);
-        let _ = window.set_closable(true);
-        let _ = window.set_minimizable(true);
+        // Restore the frame before hiding a window that started in the tray.
+        set_main_break_window(&window, false);
 
         if session.restore_main {
             let _ = window.show();
             let _ = window.set_focus();
+        } else {
+            let _ = window.hide();
         }
     }
 
@@ -3074,7 +3091,16 @@ pub fn run() {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "main" {
                     api.prevent_close();
-                    let _ = window.hide();
+                    let active = window
+                        .state::<LockState>()
+                        .0
+                        .lock()
+                        .unwrap()
+                        .session
+                        .is_some();
+                    if !active {
+                        let _ = window.hide();
+                    }
                 }
             }
         })

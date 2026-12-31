@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="#下载与安装"><img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-334155?style=flat" alt="支持 Windows、macOS 和 Linux"></a>
-  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.11.3-1677de?style=flat" alt="版本 1.11.3"></a>
+  <a href="https://github.com/kaima2022/Health-reminder/releases/latest"><img src="https://img.shields.io/badge/Version-1.11.4-1677de?style=flat" alt="版本 1.11.4"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-087f72?style=flat" alt="MIT 许可证"></a>
 </p>
 
@@ -184,6 +184,13 @@ npm run tauri dev
 
 <details open>
 <summary>版本记录</summary>
+
+### v1.11.4 (2026-12-31)
+
+- 修复 macOS 休息页右侧出现白边或滚动条、倒计时未铺满屏幕的问题。退出休息后恢复主窗口原有的大小、位置和标题栏按钮，原先隐藏的窗口继续隐藏。（[#41](https://github.com/kaima2022/Health-reminder/issues/41)、[#42](https://github.com/kaima2022/Health-reminder/pull/42)）
+- 修复 Apple 芯片和 Intel Mac 检查更新时提示找不到平台的问题。两个架构分别提供签名更新包，手动安装仍请选择 DMG。（[#39](https://github.com/kaima2022/Health-reminder/issues/39)、[#40](https://github.com/kaima2022/Health-reminder/pull/40)）
+
+感谢 [@Lucentio-Huang](https://github.com/Lucentio-Huang) 反馈问题并提交两项修复。
 
 ### v1.11.3 (2026-12-31)
 

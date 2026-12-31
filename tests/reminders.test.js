@@ -973,3 +973,58 @@ test('an import cannot unhide a Dock icon on a Mac that keeps it hidden', async 
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.settings).hideDockIcon), true);
   assert.deepEqual(await page.evaluate(() => backend.dockCalls), [true]);
 });
+
+async function checkBreakViewport(page) {
+  await page.locator('.lock-screen.show').waitFor();
+  const during = await page.evaluate(() => {
+    window.scrollTo(200, 500);
+    const rect = document.querySelector('.lock-screen').getBoundingClientRect();
+    return {
+      overflowY: getComputedStyle(document.body).overflowY,
+      scrollX, scrollY,
+      scrollWidth: document.scrollingElement.scrollWidth,
+      scrollHeight: document.scrollingElement.scrollHeight,
+      innerWidth: window.innerWidth,
+      innerHeight: window.innerHeight,
+      left: rect.left,
+      right: rect.right,
+      top: rect.top,
+      bottom: rect.bottom,
+    };
+  });
+  assert.equal(during.overflowY, 'hidden');
+  assert.deepEqual([during.scrollX, during.scrollY], [0, 0]);
+  assert.ok(during.scrollWidth <= during.innerWidth);
+  assert.ok(during.scrollHeight <= during.innerHeight, `document overflows viewport: ${during.scrollHeight} > ${during.innerHeight}`);
+  assert.deepEqual([during.left, during.top, during.right, during.bottom], [0, 0, during.innerWidth, during.innerHeight]);
+}
+
+test('a break covers both displays and restores a scrollable dashboard on snooze and timeout', async t => {
+  const page = await openMain(t, {}, { macOS: true });
+  await page.setViewportSize({ width: 420, height: 720 });
+  await page.evaluate(() => window.scrollTo(0, 500));
+  assert.ok(await page.evaluate(() => scrollY > 0));
+  await startBreak(page);
+  await checkBreakViewport(page);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await checkBreakViewport(page);
+  const task = await page.evaluate(() => backend.session.task);
+  const other = await page.context().newPage();
+  await other.setViewportSize({ width: 1280, height: 720 });
+  await other.goto('/?mode=lock_slave&' + new URLSearchParams({ ...task, generation: 1 }));
+  await checkBreakViewport(other);
+  await other.close();
+  await page.locator('#lockSnoozeBtn').click();
+  await page.waitForFunction(() => !document.body.classList.contains('resting'));
+  assert.ok(await page.locator('.header').isVisible());
+  await page.clock.fastForward(300_000);
+  await startBreak(page);
+  await checkBreakViewport(page);
+  await page.clock.fastForward(61_000);
+  await page.waitForFunction(() => !document.body.classList.contains('resting'));
+  await page.setViewportSize({ width: 420, height: 720 });
+  assert.ok(await page.locator('.header').isVisible());
+  assert.equal(await page.locator('.lock-screen.show').count(), 0);
+  await page.evaluate(() => window.scrollTo(0, 500));
+  assert.ok(await page.evaluate(() => scrollY > 0));
+});
