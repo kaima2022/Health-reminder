@@ -16,16 +16,16 @@ jobs:
     outputs:
       release_id: ${{ steps.create-release.outputs.release_id }}
     steps:
-      - name: Remove stale release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release delete "${{ github.ref_name }}" --repo "${{ github.repository }}" --yes || true
-
-      - name: Create release
+      - name: Prepare a draft until every updater is verified
         id: create-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          if existing=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json databaseId,isDraft); then
+            jq -e '.isDraft' <<<"$existing" || { echo 'Refusing to replace a published release'; exit 1; }
+            echo "release_id=$(jq -r .databaseId <<<"$existing")" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           cat > release-notes.md <<'EOF'
           ## Health Reminder ${{ github.ref_name }}
 
@@ -53,7 +53,7 @@ jobs:
             -f tag_name="${{ github.ref_name }}" \
             -f name="Health Reminder ${{ github.ref_name }}" \
             -f body="$(cat release-notes.md)" \
-            -F draft=false \
+            -F draft=true \
             -F prerelease=false \
             --jq '.id')
           echo "release_id=$RELEASE_ID" >> "$GITHUB_OUTPUT"
@@ -119,21 +119,24 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
-      - name: Build and verify the app inside the macOS DMG
+      - name: Build and verify the macOS DMG and signed updater
         if: runner.os == 'macOS'
         id: macos
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: bash .github/scripts/build-macos.sh "${{ matrix.target }}"
 
-      - name: Upload verified macOS DMG
+      - name: Upload verified macOS artifacts
         if: runner.os == 'macOS'
         env:
           GH_TOKEN: ${{ github.token }}
           DMG: ${{ steps.macos.outputs.dmg }}
-        run: gh release upload "$GITHUB_REF_NAME" "$DMG" --clobber
+          UPDATER: ${{ steps.macos.outputs.updater }}
+        run: gh release upload "$GITHUB_REF_NAME" "$DMG" "$UPDATER" "$UPDATER.sig" --clobber
 
       - name: Build and Release
         if: runner.os != 'macOS'
@@ -145,12 +148,42 @@ jobs:
         with:
           releaseId: ${{ needs.prepare-release.outputs.release_id }}
           tagName: ${{ github.ref_name }}
-          releaseDraft: false
+          releaseDraft: true
+          includeUpdaterJson: false
           prerelease: false
           args: --target ${{ matrix.target }}
 
+  publish:
+    needs: [prepare-release, release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download the draft and verify all five signed updates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y minisign
+          work=$(mktemp -d)
+          gh release download "$GITHUB_REF_NAME" --pattern 'health-reminder_*' --dir "$work"
+          node .github/scripts/updater-manifest.mjs "$work"
+          gh release upload "$GITHUB_REF_NAME" "$work/latest.json" --clobber
+          gh release download "$GITHUB_REF_NAME" --pattern latest.json --output - | cmp "$work/latest.json" -
+
+      - name: Publish the verified draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ needs.prepare-release.outputs.release_id }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --method PATCH \
+            -F draft=false -f make_latest=true --jq .html_url
+
   update-scoop-hash:
-    needs: release
+    needs: publish
     runs-on: ubuntu-latest
     if: success()
     permissions:

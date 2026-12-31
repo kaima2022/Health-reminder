@@ -49,9 +49,21 @@ jobs:
         run: |
           npx playwright install chromium --only-shell
           npm test
-      - name: Build and verify the app inside the DMG without release credentials
+      - name: Build and verify both macOS packages with a disposable updater key
         id: macos
-        run: bash .github/scripts/build-macos.sh "${{ matrix.target }}"
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ runner.temp }}/updater.key
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ci-only
+        run: |
+          npm run tauri -- signer generate --ci -w "$TAURI_SIGNING_PRIVATE_KEY" -p "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" >/dev/null
+          node -e '
+            const fs = require("node:fs");
+            const file = "src-tauri/tauri.conf.json";
+            const config = JSON.parse(fs.readFileSync(file));
+            config.plugins.updater.pubkey = fs.readFileSync(process.env.TAURI_SIGNING_PRIVATE_KEY + ".pub", "utf8").trim();
+            fs.writeFileSync(file, JSON.stringify(config));
+          '
+          bash .github/scripts/build-macos.sh "${{ matrix.target }}"
       - name: Check Dock policy across startup and a full-screen break
         timeout-minutes: 5
         env:
@@ -62,6 +74,22 @@ jobs:
           trap 'hdiutil detach "$mount" -quiet' EXIT
           ditto "$mount/health-reminder.app" "$RUNNER_TEMP/health-reminder.app"
           swift tests/macos-dock.swift "$RUNNER_TEMP/health-reminder.app"
+
+  verify-manifest:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: sudo apt-get update -qq && sudo apt-get install -y minisign
+      - run: node --test tests/updater-manifest.test.js
 
   check:
     runs-on: windows-latest

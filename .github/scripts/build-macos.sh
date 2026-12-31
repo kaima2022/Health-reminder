@@ -19,31 +19,55 @@ elif [[ -z ${APPLE_SIGNING_IDENTITY:-} ]]; then
   unset APPLE_SIGNING_IDENTITY
 fi
 
+# Verification builds supply a disposable key. Never silently skip update signing.
+: "${TAURI_SIGNING_PRIVATE_KEY:?Missing Tauri updater signing key}"
+
 version=$(node -p "require('./package.json').version")
 dmg="src-tauri/target/$target/release/bundle/dmg/health-reminder_${version}_${suffix}.dmg"
-npm run tauri -- build --ci --target "$target" --bundles dmg
+updater_dir="src-tauri/target/$target/release/bundle/macos"
+# Both macOS architectures produce the same default archive name, so copy the
+# updater bundle to a versioned, architecture-specific name before uploading.
+updater="$updater_dir/health-reminder_${version}_${suffix}.app.tar.gz"
+archive="$updater_dir/health-reminder.app.tar.gz"
+npm run tauri -- build --ci --target "$target" --bundles app,dmg
+test -s "$archive"
+test -s "$archive.sig"
+cp "$archive" "$updater"
+cp "$archive.sig" "$updater.sig"
 
-# Inspect the copy users will actually drag into Applications. A linker-only
-# signature on the Mach-O executable does not seal the bundle resources.
+# A linker-only signature does not seal the bundle resources. Check both
+# distribution formats, including the exact root expected by Tauri's updater.
+verify_app() {
+  local app=$1 details
+  lipo "$app/Contents/MacOS/health-reminder" -verify_arch "$arch"
+  [[ $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist") == "$version" ]]
+  codesign --verify --deep --strict --verbose=2 "$app"
+  test -s "$app/Contents/_CodeSignature/CodeResources"
+  details=$(codesign --display --verbose=4 "$app" 2>&1)
+  printf '%s\n' "$details"
+  if grep -Eq 'linker-signed|Info.plist=not bound|Sealed Resources=none' <<<"$details"; then
+    echo "Incomplete macOS application bundle signature: $app" >&2
+    exit 1
+  fi
+}
+
 mount=$(mktemp -d)
+updater_extract=$(mktemp -d)
 cleanup() {
   hdiutil detach "$mount" -quiet || true
   rmdir "$mount" 2>/dev/null || true
+  rm -rf "$updater_extract"
 }
 trap cleanup EXIT
 hdiutil attach "$dmg" -readonly -nobrowse -noautoopen -mountpoint "$mount"
-app="$mount/health-reminder.app"
-lipo "$app/Contents/MacOS/health-reminder" -verify_arch "$arch"
-[[ $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist") == "$version" ]]
-codesign --verify --deep --strict --verbose=2 "$app"
-test -s "$app/Contents/_CodeSignature/CodeResources"
-details=$(codesign --display --verbose=4 "$app" 2>&1)
-printf '%s\n' "$details"
-if grep -Eq 'linker-signed|Info.plist=not bound|Sealed Resources=none' <<<"$details"; then
-  echo 'Incomplete macOS application bundle signature' >&2
-  exit 1
-fi
-echo "Verified macOS bundle $version ($arch)"
+verify_app "$mount/health-reminder.app"
+tar -xzf "$updater" -C "$updater_extract"
+verify_app "$updater_extract/health-reminder.app"
+cmp "$mount/health-reminder.app/Contents/MacOS/health-reminder" \
+    "$updater_extract/health-reminder.app/Contents/MacOS/health-reminder"
+echo "Verified macOS DMG and updater archive $version ($arch)"
+
 if [[ -n ${GITHUB_OUTPUT:-} ]]; then
   echo "dmg=$dmg" >> "$GITHUB_OUTPUT"
+  echo "updater=$updater" >> "$GITHUB_OUTPUT"
 fi
